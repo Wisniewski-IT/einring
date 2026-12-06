@@ -4,9 +4,9 @@
 	branch = main
 [submodule "biti"]
 	path = biti
-	url = https://github.com/ManfredWisniewski/biti
+	url = https://github.com/Wisniewski-IT/biti.git
 	branch = main
 [submodule "wit_pytools"]
 	path = wit_pytools
-	url = https://github.com/ManfredWisniewski/wit_pytools.git
+	url = https://github.com/Wisniewski-IT/wit_pytools.git
 	branch = main
