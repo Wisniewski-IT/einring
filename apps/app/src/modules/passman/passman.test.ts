@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { appModules } from "..";
 import { passmanTags } from "./PassmanPage";
+
+describe("passman module activation", () => {
+  it("is not bundled into the app module registry", () => {
+    expect(appModules.some((m) => m.id === "passman")).toBe(false);
+  });
+});
 
 describe("passmanTags", () => {
   it("normalizes every observed Passman tag shape", () => {

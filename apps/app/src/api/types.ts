@@ -1385,6 +1385,24 @@ export interface EinnoteTreeResponse {
   truncated: boolean;
 }
 
+export interface EinnoteRepo {
+  owner: string;
+  name: string;
+  fullName: string;
+  defaultBranch: string;
+  private: boolean;
+}
+
+export interface EinnoteReposResponse {
+  repos: EinnoteRepo[];
+  truncated: boolean;
+}
+
+export interface EinnoteBranchesResponse {
+  branches: string[];
+  truncated: boolean;
+}
+
 export interface EinnoteSyncResult {
   status: "ok" | "error" | "sync_in_progress";
   committed: number;

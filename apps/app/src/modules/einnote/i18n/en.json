@@ -41,5 +41,11 @@
   "apiError": "The EinNote request failed.",
   "writeError": "The latest edit could not be written to the mirror.",
   "closeEditor": "Close editor",
-  "syncFailed": "The last synchronization failed."
+  "syncFailed": "The last synchronization failed.",
+  "selectRepository": "Select repository",
+  "selectBranch": "Select branch",
+  "manualEntry": "Enter manually",
+  "chooseFromConnection": "Choose from connection",
+  "listingError": "Repositories or branches could not be listed.",
+  "listingTruncated": "The list is truncated; use manual entry if an entry is missing."
 }

@@ -1,7 +1,8 @@
 # Modules
 
 All modules registered in the app (`apps/app/src/modules/index.ts`) with their
-BFF counterpart (`apps/bff/src/modules/registry.ts`).
+BFF counterpart (`apps/bff/src/modules/registry.ts`); dormant modules are listed
+with state `disabled`.
 
 | Module | What it does | State | Accounts | URL (main software) |
 |---|---|---|---|---|
@@ -23,7 +24,7 @@ BFF counterpart (`apps/bff/src/modules/registry.ts`).
 | nextcloud | Base connection + per-user feature toggles | released | one | nextcloud.com |
 | einmusic | MP3 upload/playback + playlists (Navidrome push) | released | via Navidrome | navidrome.org |
 | pdf | In-app PDF display from Nextcloud files | released | via Nextcloud | — |
-| passman | Nextcloud Passwords vaults (read-only) | testing | via Nextcloud | nextcloud.com (Passwords/Passman) |
+| passman | Nextcloud Passwords vaults (read-only) | disabled | via Nextcloud | nextcloud.com (Passwords/Passman) |
 | talk | Nextcloud Talk chat + image send | testing | via Nextcloud | nextcloud.com (Talk) |
 | matrix | Matrix chat + file upload | testing | one | matrix.org |
 | eindav | Contacts/calendar/files via DAV (Android sync) | testing | via Nextcloud | nextcloud.com (CardDAV/CalDAV/WebDAV) |
@@ -35,7 +36,8 @@ BFF counterpart (`apps/bff/src/modules/registry.ts`).
 
 **State** reflects implementation maturity (acceptance criteria + test coverage), not a
 formal release process — `dev` = under active construction, `testing` = implemented with
-criteria, verify before production use, `released` = in regular use.
+criteria, verify before production use, `released` = in regular use, `disabled` = dormant
+source, deactivated for every build.
 
 **Accounts** — per-user credential model (D41): `one` = single connector credential,
 `multiple` = many accounts per user (email only, D60), `via Nextcloud` = uses the shared

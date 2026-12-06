@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { AppContext } from "../app.js";
 import type { EinnoteNoteRow, EinnoteSourceRow } from "../db.js";
-import { connectorCred } from "./connectors.js";
+import { connectorCred, connectorGet } from "./connectors.js";
 import { resolveConflict } from "./einnote/conflicts.js";
 import { EinGit } from "./einnote/git.js";
 import { enqueueKeyed, runSourceSync } from "./einnote/sync.js";
+import { apiBase } from "./github.js";
 import type { BffModule } from "./types.js";
 
 const ownerSchema = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,98}[A-Za-z0-9])?$/);
@@ -132,6 +133,18 @@ function decodeUtf8(buf: Buffer): string {
   return new TextDecoder("utf-8", { fatal: true }).decode(buf);
 }
 
+interface GitHubRepoRaw {
+  name?: string;
+  full_name?: string;
+  private?: boolean;
+  default_branch?: string;
+  owner?: { login?: string };
+}
+
+interface GitHubBranchRaw {
+  name?: string;
+}
+
 function githubUsable(ctx: AppContext): boolean {
   return ctx.modules.some(({ module }) => module.id === "github");
 }
@@ -191,6 +204,79 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
   register(api, ctx, config) {
     const store = ctx.store;
     const templates = config.TEMPLATES ?? [];
+
+    const githubApi = <T>(cred: { url: string; secret: string }, path: string) =>
+      connectorGet<T>(ctx.fetchImpl ?? fetch, apiBase(cred.url), path, {
+        Authorization: `Bearer ${cred.secret}`,
+        "X-GitHub-Api-Version": "2022-11-28",
+      });
+
+    const connectionFor = (sub: string) =>
+      githubUsable(ctx) ? connectorCred(ctx, sub, "github") : null;
+
+    api.get("/repos", async (req, reply) => {
+      const cred = connectionFor(req.user.sub);
+      if (!cred) return reply.code(424).send({ error: "github not connected" });
+      const repos: {
+        owner: string;
+        name: string;
+        fullName: string;
+        defaultBranch: string;
+        private: boolean;
+      }[] = [];
+      let truncated = false;
+      try {
+        for (let page = 1; page <= 3; page += 1) {
+          const res = await githubApi<GitHubRepoRaw[]>(
+            cred,
+            `/user/repos?per_page=100&sort=updated&affiliation=owner,collaborator,organization_member&page=${page}`,
+          );
+          if (!res.body) return reply.code(502).send({ error: "github unavailable" });
+          for (const r of res.body) {
+            if (!r.name || !r.owner?.login) continue;
+            repos.push({
+              owner: r.owner.login,
+              name: r.name,
+              fullName: r.full_name ?? `${r.owner.login}/${r.name}`,
+              defaultBranch: r.default_branch ?? "main",
+              private: r.private === true,
+            });
+          }
+          if (res.body.length < 100) break;
+          if (page === 3) truncated = true;
+        }
+      } catch {
+        return reply.code(502).send({ error: "github unavailable" });
+      }
+      return { repos, truncated };
+    });
+
+    api.get("/repos/:owner/:repo/branches", async (req, reply) => {
+      const params = z.object({ owner: ownerSchema, repo: repoSchema }).safeParse(req.params);
+      if (!params.success) return reply.code(400).send({ error: "invalid repository" });
+      const cred = connectionFor(req.user.sub);
+      if (!cred) return reply.code(424).send({ error: "github not connected" });
+      const { owner, repo } = params.data;
+      const branches: string[] = [];
+      let truncated = false;
+      try {
+        for (let page = 1; page <= 3; page += 1) {
+          const res = await githubApi<GitHubBranchRaw[]>(
+            cred,
+            `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/branches?per_page=100&page=${page}`,
+          );
+          if (!res.body) return reply.code(502).send({ error: "repository unavailable" });
+          for (const b of res.body) {
+            if (b.name && validBranchName(b.name) && b.name.length <= 200) branches.push(b.name);
+          }
+          if (res.body.length < 100) break;
+          if (page === 3) truncated = true;
+        }
+      } catch {
+        return reply.code(502).send({ error: "repository unavailable" });
+      }
+      return { branches, truncated };
+    });
 
     api.get("/sources", async (req) => ({
       sources: store.listEinnoteSources(req.user.sub).map(apiSource),

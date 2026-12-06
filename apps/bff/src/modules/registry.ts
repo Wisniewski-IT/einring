@@ -40,6 +40,7 @@ import { yamtrackModule } from "./yamtrack.js";
  * the app can keep them enabled — an unknown id here would fail startup.
  */
 const appOnlyModuleIds = new Set(["pdf"]);
+const deactivatedModuleIds = new Set(["passman"]);
 
 /** All modules known to the BFF. App-only modules (no backend part) don't appear here. */
 export const bffModules: BffModule[] = [
@@ -105,6 +106,7 @@ export function resolveModules(config: Config): ResolvedModule[] {
     }
   }
   return bffModules
+    .filter((m) => !deactivatedModuleIds.has(m.id))
     .filter((m) => !wanted || wanted.includes(m.id))
     .map((module) => {
       const prefix = envPrefix(module.id);

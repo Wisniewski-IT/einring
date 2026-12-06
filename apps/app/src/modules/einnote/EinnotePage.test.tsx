@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { EinnoteNote, EinnoteSource } from "~/api/types";
+import userEvent from "@testing-library/user-event";
+import type { EinnoteNote, EinnoteRepo, EinnoteSource } from "~/api/types";
 import i18n from "~/i18n";
 import { ConflictDialog } from "./ConflictDialog";
 import { EinnotePage } from "./EinnotePage";
@@ -26,13 +27,90 @@ const mocks = vi.hoisted(() => ({
     onUserChange: (content: string) => void;
     onClose: () => void;
   },
+  repos: {} as {
+    data?: { repos: EinnoteRepo[]; truncated: boolean };
+    isPending: boolean;
+    isError: boolean;
+  },
+  branches: {} as {
+    data?: { branches: string[]; truncated: boolean };
+    isPending: boolean;
+    isError: boolean;
+  },
 }));
+
+// jsdom cannot drive radix Select primitives (portals, pointer capture, aria-hidden
+// cleanup); the contract logic under test lives in SourceForm, so the primitive is
+// replaced by a native <select> harness preserving value/onValueChange/disabled semantics.
+vi.mock("@/components/ui/select", async () => {
+  const React = await import("react");
+  type Item = { value: string; label: React.ReactNode };
+  function walk(
+    node: React.ReactNode,
+    items: Item[],
+    triggerProps: { ariaLabel?: string; className?: string },
+  ) {
+    React.Children.forEach(node, (child) => {
+      if (!React.isValidElement(child)) return;
+      const props = child.props as {
+        value?: string;
+        children?: React.ReactNode;
+        "aria-label"?: string;
+      };
+      if (typeof props.value === "string")
+        items.push({ value: props.value, label: props.children });
+      else if (typeof props["aria-label"] === "string")
+        triggerProps.ariaLabel = props["aria-label"];
+      walk(props.children, items, triggerProps);
+    });
+  }
+  return {
+    Select: ({
+      value,
+      onValueChange,
+      disabled,
+      children,
+    }: {
+      value?: string;
+      onValueChange?: (value: string) => void;
+      disabled?: boolean;
+      children: React.ReactNode;
+    }) => {
+      const items: Item[] = [];
+      const triggerProps: { ariaLabel?: string } = {};
+      walk(children, items, triggerProps);
+      return (
+        <select
+          aria-label={triggerProps.ariaLabel}
+          value={value ?? ""}
+          disabled={disabled}
+          onChange={(e) => onValueChange?.(e.target.value)}
+        >
+          <option value="" disabled>
+            {triggerProps.ariaLabel}
+          </option>
+          {items.map((item) => (
+            <option key={item.value} value={item.value}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+      );
+    },
+    SelectTrigger: () => null,
+    SelectContent: () => null,
+    SelectItem: () => null,
+    SelectValue: () => null,
+  };
+});
 
 vi.mock("~/api/hooks", () => ({
   useConnectorStatus: () => mocks.github,
   useEinnoteSources: () => mocks.sources,
   useEinnoteNotes: () => mocks.notes,
   useEinnoteNote: () => mocks.noteQuery,
+  useEinnoteRepos: () => mocks.repos,
+  useEinnoteBranches: () => mocks.branches,
   useEinnoteMutations: () => mocks.mutations,
 }));
 
@@ -84,6 +162,22 @@ beforeEach(async () => {
   mocks.sources = { data: { sources: [source], templates: [] } };
   mocks.notes = { data: { notes: [note] } };
   mocks.noteQuery = { data: { note, conflict: null } };
+  mocks.repos = {
+    data: {
+      repos: [
+        { owner: "o", name: "r", fullName: "o/r", defaultBranch: "main", private: false },
+        { owner: "o", name: "z", fullName: "o/z", defaultBranch: "develop", private: true },
+      ],
+      truncated: false,
+    },
+    isPending: false,
+    isError: false,
+  };
+  mocks.branches = {
+    data: { branches: ["main", "dev"], truncated: false },
+    isPending: false,
+    isError: false,
+  };
   mocks.editorProps = null;
   mocks.mutations = {
     createSource: mutation(),
@@ -152,6 +246,55 @@ describe("EinnotePage", () => {
     await waitFor(() =>
       expect(mocks.mutations.syncSource.mutate).toHaveBeenCalledWith(source.id, expect.anything()),
     );
+  });
+});
+
+describe("SourceForm connection picker", () => {
+  it("submits owner/repo/branch from the connection selection with the default branch", async () => {
+    render(<EinnotePage />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Select repository" }), {
+      target: { value: "o/z" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
+      { owner: "o", repo: "z", branch: "develop" },
+      expect.anything(),
+    );
+  });
+
+  it("lets the user override the branch from the connection branch list", async () => {
+    render(<EinnotePage />);
+    fireEvent.change(screen.getByRole("combobox", { name: "Select repository" }), {
+      target: { value: "o/r" },
+    });
+    fireEvent.change(screen.getByRole("combobox", { name: "Select branch" }), {
+      target: { value: "dev" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add source" }));
+    expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
+      { owner: "o", repo: "r", branch: "dev" },
+      expect.anything(),
+    );
+  });
+
+  it("keeps manual entry as a fallback producing the same contract", async () => {
+    const user = userEvent.setup();
+    render(<EinnotePage />);
+    await user.click(screen.getByRole("button", { name: "Enter manually" }));
+    await user.type(screen.getByLabelText("Owner"), "manual-o");
+    await user.type(screen.getByLabelText("Repository"), "manual-r");
+    await user.click(screen.getByRole("button", { name: "Add source" }));
+    expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
+      { owner: "manual-o", repo: "manual-r", branch: "main" },
+      expect.anything(),
+    );
+  });
+
+  it("surfaces a localized listing error without exposing credentials", async () => {
+    mocks.repos = { data: undefined, isPending: false, isError: true };
+    render(<EinnotePage />);
+    expect(screen.getByText("Repositories or branches could not be listed.")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain("token");
   });
 });
 

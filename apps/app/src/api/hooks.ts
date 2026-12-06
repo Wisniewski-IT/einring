@@ -26,8 +26,10 @@ import type {
   EinMusicPlaylists,
   EinMusicTrack,
   EinMusicTracks,
+  EinnoteBranchesResponse,
   EinnoteNoteResponse,
   EinnoteNotesResponse,
+  EinnoteReposResponse,
   EinnoteSourcesResponse,
   EinnoteSyncAllResponse,
   EinnoteSyncResponse,
@@ -164,6 +166,8 @@ export const keys = {
   einnoteNotes: ["einnote", "notes"] as const,
   einnoteNote: (id: string) => ["einnote", "note", id] as const,
   einnoteTree: (sourceId: string, path: string) => ["einnote", "tree", sourceId, path] as const,
+  einnoteRepos: ["einnote", "repos"] as const,
+  einnoteBranches: (owner: string, repo: string) => ["einnote", "branches", owner, repo] as const,
   authentikHealth: ["authentik", "health"] as const,
   nextcloudSettings: ["nextcloud", "settings"] as const,
   modulePrefs: ["settings", "modules"] as const,
@@ -2439,6 +2443,28 @@ export function useEinnoteTree(sourceId: string | null, path: string) {
         signal,
       ),
     enabled: sourceId !== null,
+  });
+}
+
+export function useEinnoteRepos(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteRepos,
+    queryFn: ({ signal }) => api.get<EinnoteReposResponse>("/einnote/repos", signal),
+    enabled,
+  });
+}
+
+export function useEinnoteBranches(owner: string | null, repo: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteBranches(owner ?? "", repo ?? ""),
+    queryFn: ({ signal }) =>
+      api.get<EinnoteBranchesResponse>(
+        `/einnote/repos/${encodeURIComponent(owner ?? "")}/${encodeURIComponent(repo ?? "")}/branches`,
+        signal,
+      ),
+    enabled: owner !== null && repo !== null,
   });
 }
 

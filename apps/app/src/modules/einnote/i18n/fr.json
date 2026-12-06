@@ -41,5 +41,11 @@
   "apiError": "La requête EinNote a échoué.",
   "writeError": "La dernière modification n'a pas pu être écrite dans le miroir.",
   "closeEditor": "Fermer l’éditeur",
-  "syncFailed": "La dernière synchronisation a échoué."
+  "syncFailed": "La dernière synchronisation a échoué.",
+  "selectRepository": "Choisir un dépôt",
+  "selectBranch": "Choisir une branche",
+  "manualEntry": "Saisie manuelle",
+  "chooseFromConnection": "Choisir depuis la connexion",
+  "listingError": "Les dépôts ou branches n'ont pas pu être listés.",
+  "listingTruncated": "La liste est tronquée ; utilisez la saisie manuelle si une entrée manque."
 }

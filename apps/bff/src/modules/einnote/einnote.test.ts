@@ -5,8 +5,8 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../config.js";
-import { TEST_USER, testApp, testEnv } from "../../test-utils.js";
-import { runGit } from "./git.js";
+import { fakeFetch, json, TEST_USER, testApp, testEnv } from "../../test-utils.js";
+import { EinGit, runGit } from "./git.js";
 
 async function git(cwd: string, args: string[]) {
   return (await runGit(args, { cwd })).toString("utf8").trim();
@@ -375,5 +375,105 @@ describe("einnote API", () => {
     await expect(
       testApp({ config: tempConfig({ MODULE_EINNOTE_TEMPLATES: templates }) }),
     ).rejects.toThrow(/Invalid config for module "einnote"/);
+  });
+
+  it("lists connection repositories and branches without exposing the token", async () => {
+    const token = "ghp_secret-token";
+    const seenAuth: string[] = [];
+    const { app, store, secrets, auth } = await testApp({
+      fetchImpl: fakeFetch((url, init) => {
+        seenAuth.push(String((init?.headers as Record<string, string>)?.Authorization ?? ""));
+        if (url.startsWith("https://api.github.com/user/repos"))
+          return json([
+            {
+              name: "r",
+              full_name: "o/r",
+              private: false,
+              default_branch: "main",
+              owner: { login: "o" },
+            },
+          ]);
+        if (url.startsWith("https://api.github.com/repos/o/r/branches"))
+          return json([{ name: "main" }, { name: "dev" }]);
+        return json({ error: "unexpected" }, 404);
+      }),
+    });
+    store.saveServiceCredential({
+      sub: TEST_USER.sub,
+      service: "github",
+      url: "https://github.com",
+      secretSealed: secrets.seal(token),
+    });
+
+    const repos = await app.inject({ method: "GET", url: "/api/einnote/repos", headers: auth });
+    expect(repos.statusCode).toBe(200);
+    expect(repos.json().repos).toEqual([
+      { owner: "o", name: "r", fullName: "o/r", defaultBranch: "main", private: false },
+    ]);
+    expect(repos.body).not.toContain(token);
+    expect(seenAuth).toContain(`Bearer ${token}`);
+
+    const branches = await app.inject({
+      method: "GET",
+      url: "/api/einnote/repos/o/r/branches",
+      headers: auth,
+    });
+    expect(branches.statusCode).toBe(200);
+    expect(branches.json().branches).toEqual(["main", "dev"]);
+    expect(branches.body).not.toContain(token);
+  });
+
+  it("rejects repository listing without a connection and validates params", async () => {
+    const { app, auth } = await testApp();
+    const noCred = await app.inject({ method: "GET", url: "/api/einnote/repos", headers: auth });
+    expect(noCred.statusCode).toBe(424);
+    expect(noCred.body).not.toContain("secret");
+    const badBranchList = await app.inject({
+      method: "GET",
+      url: "/api/einnote/repos/not%20valid!/r/branches",
+      headers: auth,
+    });
+    expect(badBranchList.statusCode).toBe(400);
+    const noCredBranches = await app.inject({
+      method: "GET",
+      url: "/api/einnote/repos/o/r/branches",
+      headers: auth,
+    });
+    expect(noCredBranches.statusCode).toBe(424);
+  });
+
+  it("scopes repository listing to the caller credential", async () => {
+    const { app, store, secrets, auth } = await testApp({
+      verifyToken: async (token) => (token === "other-token" ? { sub: "other-user" } : TEST_USER),
+      fetchImpl: fakeFetch((url) => {
+        if (url.startsWith("https://api.github.com/user/repos"))
+          return json([
+            { name: "r", full_name: "o/r", owner: { login: "o" }, default_branch: "main" },
+          ]);
+        return json({ error: "unexpected" }, 404);
+      }),
+    });
+    store.saveServiceCredential({
+      sub: TEST_USER.sub,
+      service: "github",
+      url: "https://github.com",
+      secretSealed: secrets.seal("ghp_one"),
+    });
+    const other = { authorization: "Bearer other-token" };
+    const res = await app.inject({ method: "GET", url: "/api/einnote/repos", headers: other });
+    expect(res.statusCode).toBe(424);
+    const mine = await app.inject({ method: "GET", url: "/api/einnote/repos", headers: auth });
+    expect(mine.statusCode).toBe(200);
+  });
+
+  it("builds clone URLs from the host origin even for path-bearing connection URLs", () => {
+    expect(EinGit.repoUrl("https://github.com/SomeUser", "o", "r")).toBe(
+      "https://github.com/o/r.git",
+    );
+    expect(EinGit.repoUrl("https://github.com", "o", "r")).toBe("https://github.com/o/r.git");
+    expect(EinGit.repoUrl("https://ghes.example.com/", "o", "r")).toBe(
+      "https://ghes.example.com/o/r.git",
+    );
+    expect(EinGit.repoUrl("file:///tmp/remotes", "o", "r")).toBe("file:///tmp/remotes/o/r.git");
   });
 });

@@ -41,5 +41,11 @@
   "apiError": "Die EinNote-Anfrage ist fehlgeschlagen.",
   "writeError": "Die letzte Änderung konnte nicht in den Spiegel geschrieben werden.",
   "closeEditor": "Editor schließen",
-  "syncFailed": "Die letzte Synchronisation ist fehlgeschlagen."
+  "syncFailed": "Die letzte Synchronisation ist fehlgeschlagen.",
+  "selectRepository": "Repository wählen",
+  "selectBranch": "Branch wählen",
+  "manualEntry": "Manuell eingeben",
+  "chooseFromConnection": "Aus Verbindung wählen",
+  "listingError": "Repositories oder Branches konnten nicht aufgelistet werden.",
+  "listingTruncated": "Die Liste ist gekürzt; nutze die manuelle Eingabe, falls ein Eintrag fehlt."
 }

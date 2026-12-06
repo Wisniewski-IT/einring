@@ -21,7 +21,6 @@ import { monitorModule } from "./monitor";
 import { musicdlModule } from "./musicdl";
 import { navidromeModule } from "./navidrome";
 import { nextcloudModule } from "./nextcloud";
-import { passmanModule } from "./passman";
 import { pdfModule } from "./pdf";
 import { postgesModule } from "./postges";
 import { recipesModule } from "./recipes";
@@ -58,7 +57,6 @@ export const appModules: AppModule[] = [
   einmusicModule,
   musicdlModule,
   pdfModule,
-  passmanModule,
   talkModule,
   matrixModule,
   eindavModule,

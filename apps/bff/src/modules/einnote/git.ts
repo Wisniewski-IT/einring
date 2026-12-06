@@ -102,7 +102,17 @@ export class EinGit {
   ) {}
 
   static repoUrl(webUrl: string, owner: string, repo: string): string {
-    return `${webUrl.replace(/\/+$/, "")}/${owner}/${repo}.git`;
+    // http(s) instance URLs are host-root only — a pasted profile or repository
+    // path must not leak into the clone URL. Non-http(s) bases (file:// test
+    // fixtures) are used as-is.
+    let base = webUrl.replace(/\/+$/, "");
+    try {
+      const u = new URL(webUrl);
+      if (u.protocol === "http:" || u.protocol === "https:") base = u.origin;
+    } catch {
+      // keep the raw base
+    }
+    return `${base}/${owner}/${repo}.git`;
   }
 
   get repoGit(): string {
