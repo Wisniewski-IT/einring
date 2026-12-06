@@ -249,6 +249,27 @@ describe("EinnotePage", () => {
   });
 });
 
+describe("source removal confirmation", () => {
+  it("requires explicit confirmation before deleting a source", () => {
+    render(<EinnotePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(mocks.mutations.deleteSource.mutate).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/deletes all its notes, mirror content and unsynchronized changes/),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove permanently" }));
+    expect(mocks.mutations.deleteSource.mutate).toHaveBeenCalledWith(source.id, expect.anything());
+  });
+
+  it("cancel leaves the source untouched", () => {
+    render(<EinnotePage />);
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(mocks.mutations.deleteSource.mutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Remove permanently" })).toBeNull();
+  });
+});
+
 describe("SourceForm connection picker", () => {
   it("submits owner/repo/branch from the connection selection with the default branch", async () => {
     render(<EinnotePage />);

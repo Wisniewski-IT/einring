@@ -161,6 +161,7 @@
 ### A20 GitHub module (connector + notifications)
 
 - `github` uses the shared connector routes with a personal access token: `POST /api/github/credentials {apiKey, url}`; `url` is the instance web URL (`https://github.com` default or a GHES host) — the BFF maps it to the REST base (`api.github.com` / `<host>/api/v3`). Verify via `GET /user` before sealing per `sub`; auth failure → 401, unreachable → 502. `MODULE_GITHUB_URL` may preset an instance.
+- Connect normalizes the instance URL to the host origin (`https://github.com/<user>/<repo>` → `https://github.com`) before sealing, so pasted profile/repository links cannot corrupt derived API or consumer Git URLs.
 - `GET /api/github/notifications?limit=` returns the caller's notification threads (`{id, unread, reason, title, type, repo, url, updatedAt}`); `url` is the web link (derived from the API subject URL). 424 unconnected, 401 token rejected, 502 unreachable.
 - `github` exposes a `notifications` source (D42): notification threads become einhub items (`sourceId` = thread id, title = `<reason>: <subject title>`, body = `repo · type`), so mentions/review requests/CI results surface in EinHub and the nav badge.
 - The `/github` page shows the shared connect form until linked, then the unread-thread list (reason, title, repo, time) linking to the upstream subject; DE + EN + RU + FR.
@@ -499,3 +500,4 @@
 - No credential appears in any response, log-shaped error, repository URL/config or test artifact; foreign users cannot access mappings, mirrors or sync state (SC-007).
 - No force-push or history rewrite occurs in normal sync, including non-fast-forward handling (SC-008).
 - A connected user can select repository and branch from connection-populated lists without typing names or the token, manual entry remains available, and listing failures surface localized errors without credential exposure (SC-009).
+- Removing a source first warns that all of its notes, mirror content and unsynchronized changes are removed from einring (upstream unaffected) and deletes only after explicit confirmation; cancel leaves everything untouched (FR-021).

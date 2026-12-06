@@ -47,5 +47,8 @@
   "manualEntry": "Saisie manuelle",
   "chooseFromConnection": "Choisir depuis la connexion",
   "listingError": "Les dépôts ou branches n'ont pas pu être listés.",
-  "listingTruncated": "La liste est tronquée ; utilisez la saisie manuelle si une entrée manque."
+  "listingTruncated": "La liste est tronquée ; utilisez la saisie manuelle si une entrée manque.",
+  "removeSourceWarning": "La suppression de cette source supprime toutes ses notes, le contenu miroir et les modifications non synchronisées d'einring. Le dépôt amont n'est pas modifié.",
+  "confirmRemoveSource": "Supprimer définitivement",
+  "cancelRemove": "Annuler"
 }

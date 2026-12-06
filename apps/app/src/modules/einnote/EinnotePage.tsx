@@ -26,6 +26,7 @@ export function EinnotePage() {
   const notes = useEinnoteNotes();
   const mutations = useEinnoteMutations();
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [selectedNote, setSelectedNote] = useState<string | null>(null);
   const noteQuery = useEinnoteNote(selectedNote);
   const [error, setError] = useState<string | null>(null);
@@ -183,13 +184,34 @@ export function EinnotePage() {
               >
                 {t("modules.einnote.sync")}
               </Button>
-              <Button
-                variant="text"
-                size="sm"
-                onClick={() => mutations.deleteSource.mutate(source.id, { onError: selectError })}
-              >
-                {t("modules.einnote.removeSource")}
-              </Button>
+              {confirmRemove === source.id ? (
+                <>
+                  <span className="alert alert--danger">
+                    {t("modules.einnote.removeSourceWarning")}
+                  </span>
+                  <Button
+                    variant="filled"
+                    size="sm"
+                    className="bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90"
+                    disabled={mutations.deleteSource.isPending}
+                    onClick={() =>
+                      mutations.deleteSource.mutate(source.id, {
+                        onError: selectError,
+                        onSuccess: () => setConfirmRemove(null),
+                      })
+                    }
+                  >
+                    {t("modules.einnote.confirmRemoveSource")}
+                  </Button>
+                  <Button variant="text" size="sm" onClick={() => setConfirmRemove(null)}>
+                    {t("modules.einnote.cancelRemove")}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="text" size="sm" onClick={() => setConfirmRemove(source.id)}>
+                  {t("modules.einnote.removeSource")}
+                </Button>
+              )}
             </div>
           ))}
           {connected && selectedSource ? (
