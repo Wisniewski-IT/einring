@@ -28,7 +28,7 @@ RUN pnpm --filter @einring/tokens build \
 
 FROM node:22-alpine
 # musicdl module: yt-dlp worker needs python3 + ffmpeg on PATH
-RUN apk add --no-cache python3 yt-dlp ffmpeg
+RUN apk add --no-cache python3 yt-dlp ffmpeg git
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_DIR=/data STATIC_DIR=/srv/web
 WORKDIR /srv/bff
 COPY --from=build /out/bff ./

@@ -489,3 +489,14 @@
 - `einpill` behaves as a standard einring module: `MODULES` enablement, semver on `GET /api/modules`, authenticated API routes, `/einpill` navigation/routing and no Nextcloud or module-specific external-service dependency; standard Authentik sign-in remains (SC-005).
 - EinPill BFF response shapes are mirrored in `apps/app/src/api/types.ts`; `pnpm typecheck` passes (SC-006).
 - EinPill warning items carry structured translation metadata and render localized title/body text in de/en/ru/fr while retaining the plain-text fallback for API consumers and non-localized upstream items (SC-007).
+
+### A59 EinNote module (spec: `+wit/specs/einring/einnote/`)
+
+- A user with a GitHub connection can configure a repository+branch source, browse it and register multiple `.md` files as notes (SC-001).
+- Deployment-provided templates remain inactive until adopted per user and do not create shared credentials or shared mirror state (SC-002).
+- A note can be edited rendered-first without a source mode, immediate mirror writes persist across reload, and unsupported constructs survive a no-op/open-save round-trip (SC-003).
+- Opening the module, manual Sync and closing a note editor each trigger the defined sync behavior, coalesced per user+source (SC-004).
+- Local-only changes across several notes produce one pushed commit per source sync; remote-only changes update the mirror; no-op sync creates no commit (SC-005).
+- A same-file local+remote change blocks only that note, resolution supports local/remote/preserve-both, and preserve-both creates a collision-safe Git conflict copy while the original remains remote (SC-006).
+- No credential appears in any response, log-shaped error, repository URL/config or test artifact; foreign users cannot access mappings, mirrors or sync state (SC-007).
+- No force-push or history rewrite occurs in normal sync, including non-fast-forward handling (SC-008).

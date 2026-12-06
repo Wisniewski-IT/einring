@@ -26,6 +26,12 @@ import type {
   EinMusicPlaylists,
   EinMusicTrack,
   EinMusicTracks,
+  EinnoteNoteResponse,
+  EinnoteNotesResponse,
+  EinnoteSourcesResponse,
+  EinnoteSyncAllResponse,
+  EinnoteSyncResponse,
+  EinnoteTreeResponse,
   EinpillMedicationInput,
   EinpillMedicationResponse,
   EinpillMedications,
@@ -154,6 +160,10 @@ export const keys = {
   eintimeTags: ["eintime", "tags"] as const,
   eintimeReport: (query: string) => ["eintime", "report", query] as const,
   githubNotifications: ["github", "notifications"] as const,
+  einnoteSources: ["einnote", "sources"] as const,
+  einnoteNotes: ["einnote", "notes"] as const,
+  einnoteNote: (id: string) => ["einnote", "note", id] as const,
+  einnoteTree: (sourceId: string, path: string) => ["einnote", "tree", sourceId, path] as const,
   authentikHealth: ["authentik", "health"] as const,
   nextcloudSettings: ["nextcloud", "settings"] as const,
   modulePrefs: ["settings", "modules"] as const,
@@ -2390,4 +2400,110 @@ export function useSubmitMusicdl() {
     mutationFn: (url: string) => api.post<MusicdlJobResponse>("/musicdl/downloads", { url }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.musicdlJobs }),
   });
+}
+
+export function useEinnoteSources(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteSources,
+    queryFn: ({ signal }) => api.get<EinnoteSourcesResponse>("/einnote/sources", signal),
+    enabled,
+  });
+}
+
+export function useEinnoteNotes(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteNotes,
+    queryFn: ({ signal }) => api.get<EinnoteNotesResponse>("/einnote/notes", signal),
+    enabled,
+  });
+}
+
+export function useEinnoteNote(id: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteNote(id ?? ""),
+    queryFn: ({ signal }) => api.get<EinnoteNoteResponse>(`/einnote/notes/${id}`, signal),
+    enabled: id !== null,
+  });
+}
+
+export function useEinnoteTree(sourceId: string | null, path: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteTree(sourceId ?? "", path),
+    queryFn: ({ signal }) =>
+      api.get<EinnoteTreeResponse>(
+        `/einnote/sources/${sourceId}/tree?path=${encodeURIComponent(path)}`,
+        signal,
+      ),
+    enabled: sourceId !== null,
+  });
+}
+
+export function useEinnoteMutations() {
+  const api = useApi();
+  const qc = useQueryClient();
+  const invalidate = () => {
+    void qc.invalidateQueries({ queryKey: ["einnote"] });
+  };
+  return {
+    createSource: useMutation({
+      mutationFn: (input: { owner: string; repo: string; branch: string; paths?: string[] }) =>
+        api.post<EinnoteNoteResponse & { source: unknown; invalidPaths?: unknown[] }>(
+          "/einnote/sources",
+          input,
+        ),
+      onSuccess: invalidate,
+    }),
+    adoptTemplate: useMutation({
+      mutationFn: (index: number) => api.post(`/einnote/templates/${index}/adopt`),
+      onSuccess: invalidate,
+    }),
+    deleteSource: useMutation({
+      mutationFn: (id: string) => api.delete(`/einnote/sources/${id}`),
+      onSuccess: invalidate,
+    }),
+    registerNote: useMutation({
+      mutationFn: (input: { sourceId: string; path: string }) =>
+        api.post<EinnoteNoteResponse>(`/einnote/sources/${input.sourceId}/notes`, {
+          path: input.path,
+        }),
+      onSuccess: invalidate,
+    }),
+    unregisterNote: useMutation({
+      mutationFn: (id: string) => api.delete(`/einnote/notes/${id}`),
+      onSuccess: invalidate,
+    }),
+    writeNote: useMutation({
+      mutationFn: (input: { id: string; content: string; mirrorRev: number }) =>
+        api.put<EinnoteNoteResponse>(`/einnote/notes/${input.id}/content`, {
+          content: input.content,
+          mirrorRev: input.mirrorRev,
+        }),
+      onSuccess: (res, input) => {
+        qc.setQueryData<EinnoteNoteResponse>(keys.einnoteNote(input.id), (old) => ({
+          ...(old ?? {}),
+          note: res.note,
+          conflict: res.conflict ?? old?.conflict ?? null,
+        }));
+      },
+    }),
+    syncAll: useMutation({
+      mutationFn: () => api.post<EinnoteSyncAllResponse>("/einnote/sync"),
+      onSuccess: invalidate,
+    }),
+    syncSource: useMutation({
+      mutationFn: (id: string) => api.post<EinnoteSyncResponse>(`/einnote/sources/${id}/sync`),
+      onSuccess: invalidate,
+    }),
+    resolveConflict: useMutation({
+      mutationFn: (input: { id: string; resolution: "local" | "remote" | "both" }) =>
+        api.post<EinnoteNoteResponse>(`/einnote/notes/${input.id}/conflict/resolve`, {
+          resolution: input.resolution,
+        }),
+      onSuccess: invalidate,
+    }),
+  };
 }

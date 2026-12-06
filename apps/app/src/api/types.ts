@@ -1314,3 +1314,91 @@ export interface MusicdlJobs {
 export interface MusicdlJobResponse {
   job: MusicdlJob;
 }
+
+export interface EinnoteSource {
+  id: string;
+  backend: string;
+  owner: string;
+  repo: string;
+  branch: string;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  lastCommitSha: string | null;
+}
+
+export interface EinnoteTemplate {
+  owner: string;
+  repo: string;
+  branch: string;
+  paths: string[];
+  label?: string;
+}
+
+export type EinnoteSyncState =
+  | "synced"
+  | "local_changes"
+  | "remote_changes"
+  | "conflicted"
+  | "missing_upstream"
+  | "error";
+
+export interface EinnoteNote {
+  id: string;
+  sourceId: string;
+  path: string;
+  mirrorContent: string;
+  mirrorRev: number;
+  mirrorUpdatedAt: string;
+  syncState: EinnoteSyncState;
+  conflicted: boolean;
+}
+
+export interface EinnoteConflict {
+  baseBlobSha: string | null;
+  remoteBlobSha: string | null;
+  remoteContent: string;
+  detectedAt: string;
+}
+
+export interface EinnoteSourcesResponse {
+  sources: EinnoteSource[];
+  templates: EinnoteTemplate[];
+}
+
+export interface EinnoteNotesResponse {
+  notes: EinnoteNote[];
+}
+
+export interface EinnoteNoteResponse {
+  note: EinnoteNote;
+  conflict?: EinnoteConflict | null;
+  conflictCopyPath?: string;
+}
+
+export interface EinnoteTreeEntry {
+  type: "blob" | "tree";
+  path: string;
+}
+
+export interface EinnoteTreeResponse {
+  entries: EinnoteTreeEntry[];
+  truncated: boolean;
+}
+
+export interface EinnoteSyncResult {
+  status: "ok" | "error" | "sync_in_progress";
+  committed: number;
+  pulled: number;
+  conflicts: number;
+  missing: number;
+  errors: string[];
+  commitSha?: string;
+}
+
+export interface EinnoteSyncResponse {
+  result: EinnoteSyncResult;
+}
+
+export interface EinnoteSyncAllResponse {
+  results: { sourceId: string; result: EinnoteSyncResult }[];
+}

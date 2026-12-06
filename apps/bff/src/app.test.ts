@@ -5085,6 +5085,7 @@ describe("module framework", () => {
         { id: "itsaplan", version: "0.1.0", requires: [] },
         { id: "eintime", version: "0.1.0", requires: [] },
         { id: "einpill", version: "0.6.0", requires: [] },
+        { id: "einnote", version: "0.1.0", requires: ["github"] },
       ],
     });
   });

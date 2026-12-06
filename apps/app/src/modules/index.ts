@@ -8,6 +8,7 @@ import { einchatModule } from "./einchat";
 import { eindavModule } from "./eindav";
 import { einhubModule } from "./einhub";
 import { einmusicModule } from "./einmusic";
+import { einnoteModule } from "./einnote";
 import { einpillModule } from "./einpill";
 import { eintimeModule } from "./eintime";
 import { emailModule } from "./email";
@@ -68,6 +69,7 @@ export const appModules: AppModule[] = [
   itsaplanModule,
   eintimeModule,
   einpillModule,
+  einnoteModule,
 ];
 
 /**
