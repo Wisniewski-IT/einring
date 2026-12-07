@@ -8,6 +8,7 @@ import { einchatMcpModule } from "./einchat-mcp.js";
 import { eindavModule } from "./eindav.js";
 import { einhubModule } from "./einhub.js";
 import { einmusicModule } from "./einmusic.js";
+import { einnoteModule } from "./einnote.js";
 import { einpillModule } from "./einpill.js";
 import { eintimeModule } from "./eintime.js";
 import { emailModule } from "./email.js";
@@ -39,6 +40,7 @@ import { yamtrackModule } from "./yamtrack.js";
  * the app can keep them enabled — an unknown id here would fail startup.
  */
 const appOnlyModuleIds = new Set(["pdf"]);
+const deactivatedModuleIds = new Set(["passman"]);
 
 /** All modules known to the BFF. App-only modules (no backend part) don't appear here. */
 export const bffModules: BffModule[] = [
@@ -74,6 +76,7 @@ export const bffModules: BffModule[] = [
   itsaplanModule,
   eintimeModule,
   einpillModule,
+  einnoteModule,
 ];
 
 /** `MODULE_<ID>_` env prefix for a module id (`monitor-hub` → `MODULE_MONITOR_HUB_`). */
@@ -103,6 +106,7 @@ export function resolveModules(config: Config): ResolvedModule[] {
     }
   }
   return bffModules
+    .filter((m) => !deactivatedModuleIds.has(m.id))
     .filter((m) => !wanted || wanted.includes(m.id))
     .map((module) => {
       const prefix = envPrefix(module.id);

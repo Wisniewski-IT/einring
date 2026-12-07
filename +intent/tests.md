@@ -161,6 +161,7 @@
 ### A20 GitHub module (connector + notifications)
 
 - `github` uses the shared connector routes with a personal access token: `POST /api/github/credentials {apiKey, url}`; `url` is the instance web URL (`https://github.com` default or a GHES host) — the BFF maps it to the REST base (`api.github.com` / `<host>/api/v3`). Verify via `GET /user` before sealing per `sub`; auth failure → 401, unreachable → 502. `MODULE_GITHUB_URL` may preset an instance.
+- Connect normalizes the instance URL to the host origin (`https://github.com/<user>/<repo>` → `https://github.com`) before sealing, so pasted profile/repository links cannot corrupt derived API or consumer Git URLs.
 - `GET /api/github/notifications?limit=` returns the caller's notification threads (`{id, unread, reason, title, type, repo, url, updatedAt}`); `url` is the web link (derived from the API subject URL). 424 unconnected, 401 token rejected, 502 unreachable.
 - `github` exposes a `notifications` source (D42): notification threads become einhub items (`sourceId` = thread id, title = `<reason>: <subject title>`, body = `repo · type`), so mentions/review requests/CI results surface in EinHub and the nav badge.
 - The `/github` page shows the shared connect form until linked, then the unread-thread list (reason, title, repo, time) linking to the upstream subject; DE + EN + RU + FR.
@@ -204,14 +205,12 @@
 - The document renders in-app with pdf.js (`pdfjs-dist`) — pages drawn to canvases fit to the container width, sequential render, cancellable on unmount/source change; works in browsers and the Android WebView where native PDF embeds do not exist.
 - Filename or `?title=` shows as heading plus the page count; load/parse failures show a translated error; DE + EN + RU + FR.
 
-### A26 Passman module (read-only vault viewer)
+### A26 Passman module (deactivated)
 
-- `passman` (BFF, `requires: nextcloud`) proxies `GET /api/passman/vaults` → `/index.php/apps/passman/api/v2/vaults` and `GET /api/passman/vaults/:guid` → the vault with its (still encrypted) credentials; 424 when Nextcloud isn't connected, upstream status preserved through the global `NextcloudError` mapping.
-- The `/passman` page lists vaults (name); selecting one prompts for the vault password, which is verified locally by SJCL-decrypting `challenge_password` — wrong password shows a translated error, never leaves the app.
-- On unlock the credentials decrypt client-side (SJCL `ccm`/iter 1000/ks 256/ts 64, base64-wrapped): `password`, `url`, `description`, `custom_fields`, `files`, `otp`; label/username/email/tags are plaintext per the Passman API.
-- Search filters on label/username/email/description/tags; clicking a tag filters to it; a copy button per password, url and each custom field writes to the clipboard (secret custom fields stay masked); a Lock button drops the key + plaintexts from memory.
-- `credential.tags` is normalized defensively — the API returns `{text}[]`, a lone `{text}` object, an assoc-array object, or a JSON string depending on PHP serialization; any shape flattens to a string list, never throws.
-- Read-only: no mutation endpoints, no EinChat tool (D50). DE + EN + RU + FR.
+- `passman` is inactive in every build: it is omitted from the app module registry and filtered out of the BFF's enabled modules, so neither `/passman` nor `/api/passman/*` is exposed and `GET /api/modules` never lists it.
+- An explicit `MODULES=passman` entry remains a known id for deployment compatibility but does not activate BFF routes or app UI.
+- The dormant passman source may remain in the repository, but production app bundles must not import its page through the module registry.
+- Reactivating passman requires a new dated D50 amendment and restored feature acceptance criteria before implementation.
 
 ### A27 Talk module (basic chat + image send)
 
@@ -229,7 +228,7 @@
 
 ### A29 Module navigation: search + tag filter
 
-- Every `AppModule` with a nav entry declares `nav.group` (a `nav.group.*` i18n key) used as its filter tag: core (einhub, einchat), data (tables, wiki, csv-manager, pdf, passman), media (audiobookshelf, navidrome, einmusic), communication (email, gotify, talk, matrix), integrations (yamtrack, trek, gitlab, github), system (monitor, authentik, nextcloud).
+- Every `AppModule` with a nav entry declares `nav.group` (a `nav.group.*` i18n key) used as its filter tag: core (einhub, einchat), data (tables, wiki, csv-manager, pdf), media (audiobookshelf, navidrome, einmusic), communication (email, gotify, talk, matrix), integrations (yamtrack, trek, gitlab, github), system (monitor, authentik, nextcloud).
 - The nav renders a flat alphabetical list of module links — EinHub always first, the rest ordered by translated name. A search input filters by name (case-insensitive substring); a **Tags** button to its right opens a multi-select dropdown of the group tags and restricts the list to modules carrying any selected tag. Filters combine (search AND tag selection); a "no matches" hint shows when nothing fits.
 - The EinHub unread badge keeps rendering on its nav link. All filtering honours the existing visibility rules (MODULES registry, D46 Nextcloud toggles, D47 per-user disablement); labels and hints are translated DE + EN + RU + FR.
 
@@ -489,3 +488,16 @@
 - `einpill` behaves as a standard einring module: `MODULES` enablement, semver on `GET /api/modules`, authenticated API routes, `/einpill` navigation/routing and no Nextcloud or module-specific external-service dependency; standard Authentik sign-in remains (SC-005).
 - EinPill BFF response shapes are mirrored in `apps/app/src/api/types.ts`; `pnpm typecheck` passes (SC-006).
 - EinPill warning items carry structured translation metadata and render localized title/body text in de/en/ru/fr while retaining the plain-text fallback for API consumers and non-localized upstream items (SC-007).
+
+### A59 EinNote module (spec: `+wit/specs/einring/einnote/`)
+
+- A user with a GitHub connection can configure a repository+branch source, browse it and register multiple `.md` files as notes (SC-001).
+- Deployment-provided templates remain inactive until adopted per user and do not create shared credentials or shared mirror state (SC-002).
+- A note can be edited rendered-first without a source mode, immediate mirror writes persist across reload, and unsupported constructs survive a no-op/open-save round-trip (SC-003).
+- Opening the module, manual Sync and closing a note editor each trigger the defined sync behavior, coalesced per user+source (SC-004).
+- Local-only changes across several notes produce one pushed commit per source sync; remote-only changes update the mirror; no-op sync creates no commit (SC-005).
+- A same-file local+remote change blocks only that note, resolution supports local/remote/preserve-both, and preserve-both creates a collision-safe Git conflict copy while the original remains remote (SC-006).
+- No credential appears in any response, log-shaped error, repository URL/config or test artifact; foreign users cannot access mappings, mirrors or sync state (SC-007).
+- No force-push or history rewrite occurs in normal sync, including non-fast-forward handling (SC-008).
+- A connected user can select repository and branch from connection-populated lists without typing names or the token, manual entry remains available, and listing failures surface localized errors without credential exposure (SC-009).
+- Removing a source first warns that all of its notes, mirror content and unsynchronized changes are removed from einring (upstream unaffected) and deletes only after explicit confirmation; cancel leaves everything untouched (FR-021).

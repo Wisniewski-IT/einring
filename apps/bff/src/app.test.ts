@@ -3581,6 +3581,19 @@ describe("github", () => {
       payload: { apiKey, url: URL_ },
     });
 
+  it("normalizes path-bearing instance URLs to the host origin", async () => {
+    const { fetchImpl } = fakeGitHub();
+    const { app, auth, store } = await testApp({ fetchImpl });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/github/credentials",
+      headers: auth,
+      payload: { apiKey: "good-key", url: "https://github.com/SomeUser/some-repo" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(store.getServiceCredential(TEST_USER.sub, "github")?.url).toBe("https://github.com");
+  });
+
   it("verifies the PAT via /user and stores it sealed per sub", async () => {
     const { fetchImpl, calls } = fakeGitHub();
     const { app, auth, store } = await testApp({ fetchImpl });
@@ -4068,75 +4081,25 @@ describe("einmusic", () => {
 });
 
 describe("passman", () => {
-  it("answers 424 when Nextcloud is not connected", async () => {
-    const { app, auth } = await testApp();
+  it("is disabled for every build", async () => {
+    const { app, auth, store, secrets } = await testApp();
+    connect(store, secrets);
+    for (const url of ["/api/passman/vaults", "/api/passman/vaults/GUID-1"]) {
+      expect((await app.inject({ method: "GET", url, headers: auth })).statusCode).toBe(404);
+    }
+    const mods = await app.inject({ method: "GET", url: "/api/modules", headers: auth });
+    expect(mods.json().modules.some((m: { id: string }) => m.id === "passman")).toBe(false);
+  });
+
+  it("stays disabled when MODULES lists it explicitly", async () => {
+    const { app, auth } = await testApp({
+      config: loadConfig({ ...testEnv(), MODULES: "passman" }),
+    });
     expect(
       (await app.inject({ method: "GET", url: "/api/passman/vaults", headers: auth })).statusCode,
-    ).toBe(424);
-    expect(
-      (
-        await app.inject({
-          method: "GET",
-          url: "/api/passman/vaults/GUID-1",
-          headers: auth,
-        })
-      ).statusCode,
-    ).toBe(424);
-  });
-
-  it("proxies vaults and vault credentials verbatim", async () => {
-    const fetchImpl = fakeFetch((url) => {
-      if (url === "https://cloud.test/index.php/apps/passman/api/v2/vaults") {
-        return json([
-          {
-            vault_id: 3,
-            guid: "AAAA-BBBB",
-            name: "Work",
-            challenge_password: "enc==",
-          },
-        ]);
-      }
-      if (url === "https://cloud.test/index.php/apps/passman/api/v2/vaults/AAAA-BBBB") {
-        return json({
-          guid: "AAAA-BBBB",
-          name: "Work",
-          credentials: [{ credential_id: 9, label: "mail", username: "frodo", password: "enc-pw" }],
-        });
-      }
-      return json({ error: `unexpected ${url}` }, 404);
-    });
-    const { app, auth, store, secrets } = await testApp({ fetchImpl });
-    connect(store, secrets);
-
-    const vaults = await app.inject({
-      method: "GET",
-      url: "/api/passman/vaults",
-      headers: auth,
-    });
-    expect(vaults.statusCode).toBe(200);
-    expect(vaults.json().vaults[0]).toMatchObject({ guid: "AAAA-BBBB", name: "Work" });
-
-    const vault = await app.inject({
-      method: "GET",
-      url: "/api/passman/vaults/AAAA-BBBB",
-      headers: auth,
-    });
-    expect(vault.statusCode).toBe(200);
-    expect(vault.json().vault.credentials[0].label).toBe("mail");
-    // Encrypted fields pass through untouched — decryption is app-side only (D50).
-    expect(vault.json().vault.credentials[0].password).toBe("enc-pw");
-  });
-
-  it("maps upstream failures through the global NextcloudError handler", async () => {
-    const fetchImpl = fakeFetch((url) => {
-      if (url.includes("/apps/passman/")) return json({ error: "nope" }, 401);
-      return json({ error: `unexpected ${url}` }, 404);
-    });
-    const { app, auth, store, secrets } = await testApp({ fetchImpl });
-    connect(store, secrets);
-    const res = await app.inject({ method: "GET", url: "/api/passman/vaults", headers: auth });
-    expect(res.statusCode).toBe(424);
-    expect(res.json().error).toBe("nextcloud");
+    ).toBe(404);
+    const mods = await app.inject({ method: "GET", url: "/api/modules", headers: auth });
+    expect(mods.json().modules).toEqual([]);
   });
 });
 
@@ -5074,7 +5037,6 @@ describe("module framework", () => {
         { id: "authentik", version: "0.1.0", requires: [] },
         { id: "nextcloud", version: "0.1.0", requires: ["nextcloud"] },
         { id: "settings", version: "0.1.0", requires: [] },
-        { id: "passman", version: "0.1.0", requires: ["nextcloud"] },
         { id: "talk", version: "0.1.0", requires: ["nextcloud"] },
         { id: "matrix", version: "0.1.0", requires: [] },
         { id: "eindav", version: "0.1.0", requires: ["nextcloud"] },
@@ -5085,6 +5047,7 @@ describe("module framework", () => {
         { id: "itsaplan", version: "0.1.0", requires: [] },
         { id: "eintime", version: "0.1.0", requires: [] },
         { id: "einpill", version: "0.6.0", requires: [] },
+        { id: "einnote", version: "0.1.0", requires: ["github"] },
       ],
     });
   });

@@ -24,7 +24,7 @@ jobs:
         env:
           BITI_PAT: ${{ secrets.BITI_PAT }}
         run: |
-          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on ManfredWisniewski/biti"; exit 1; }
+          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on Wisniewski-IT/biti (fine-grained PAT: resource owner Wisniewski-IT, SSO-authorized if required)"; exit 1; }
           git config --global url."https://x-access-token:${BITI_PAT}@github.com/".insteadOf "https://github.com/"
           git -c http.https://github.com/.extraheader= submodule update --init biti
       - uses: pnpm/action-setup@v4
@@ -57,7 +57,7 @@ jobs:
         env:
           BITI_PAT: ${{ secrets.BITI_PAT }}
         run: |
-          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on ManfredWisniewski/biti"; exit 1; }
+          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on Wisniewski-IT/biti (fine-grained PAT: resource owner Wisniewski-IT, SSO-authorized if required)"; exit 1; }
           git config --global url."https://x-access-token:${BITI_PAT}@github.com/".insteadOf "https://github.com/"
           git -c http.https://github.com/.extraheader= submodule update --init biti
       - uses: pnpm/action-setup@v4
@@ -102,7 +102,7 @@ jobs:
         env:
           BITI_PAT: ${{ secrets.BITI_PAT }}
         run: |
-          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on ManfredWisniewski/biti"; exit 1; }
+          test -n "$BITI_PAT" || { echo "::error::BITI_PAT secret missing — needs contents:read on Wisniewski-IT/biti (fine-grained PAT: resource owner Wisniewski-IT, SSO-authorized if required)"; exit 1; }
           git config --global url."https://x-access-token:${BITI_PAT}@github.com/".insteadOf "https://github.com/"
           git -c http.https://github.com/.extraheader= submodule update --init biti
       - uses: docker/setup-buildx-action@v3

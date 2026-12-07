@@ -8,6 +8,7 @@ import { einchatModule } from "./einchat";
 import { eindavModule } from "./eindav";
 import { einhubModule } from "./einhub";
 import { einmusicModule } from "./einmusic";
+import { einnoteModule } from "./einnote";
 import { einpillModule } from "./einpill";
 import { eintimeModule } from "./eintime";
 import { emailModule } from "./email";
@@ -20,7 +21,6 @@ import { monitorModule } from "./monitor";
 import { musicdlModule } from "./musicdl";
 import { navidromeModule } from "./navidrome";
 import { nextcloudModule } from "./nextcloud";
-import { passmanModule } from "./passman";
 import { pdfModule } from "./pdf";
 import { postgesModule } from "./postges";
 import { recipesModule } from "./recipes";
@@ -57,7 +57,6 @@ export const appModules: AppModule[] = [
   einmusicModule,
   musicdlModule,
   pdfModule,
-  passmanModule,
   talkModule,
   matrixModule,
   eindavModule,
@@ -68,6 +67,7 @@ export const appModules: AppModule[] = [
   itsaplanModule,
   eintimeModule,
   einpillModule,
+  einnoteModule,
 ];
 
 /**

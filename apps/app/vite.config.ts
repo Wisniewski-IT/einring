@@ -15,6 +15,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
+    strictPort: true,
     fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] },
     // In the browser the API is same-origin; the dev server forwards it to the BFF.
     proxy: { "/api": "http://127.0.0.1:3001" },

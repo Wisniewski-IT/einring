@@ -5,6 +5,7 @@ import {
   type ConnectorOptions,
   connectorCred,
   connectorGet,
+  connectorUrlSchema,
   registerConnectorRoutes,
 } from "./connectors.js";
 import type { BffModule, ChatTool } from "./types.js";
@@ -149,6 +150,17 @@ export const githubModule: BffModule<GitHubConfig> = {
     const options: ConnectorOptions = {
       service: "github",
       defaultUrl: config.URL,
+      // Instance URLs are host-root only (github.com or a GHES host): a pasted
+      // profile/repository path would corrupt every derived API and Git URL.
+      parseUrl: (raw) => {
+        const parsed = connectorUrlSchema.safeParse(raw);
+        if (!parsed.success) return null;
+        try {
+          return new URL(parsed.data).origin;
+        } catch {
+          return null;
+        }
+      },
       parseSecret: apiKeySecret,
       verify: async (fetchImpl, url, token) => {
         const res = await fetchImpl(`${apiBase(url)}/user`, {

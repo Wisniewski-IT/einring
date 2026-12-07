@@ -224,6 +224,52 @@ export interface EinpillMedicationPatch {
   cycleDays?: number | null;
 }
 
+export interface EinnoteSourceRow {
+  id: string;
+  sub: string;
+  backend: string;
+  owner: string;
+  repo: string;
+  branch: string;
+  createdAt: string;
+  updatedAt: string;
+  lastSyncAt: string | null;
+  lastSyncError: string | null;
+  lastCommitSha: string | null;
+}
+export type EinnoteSyncState =
+  | "synced"
+  | "local_changes"
+  | "remote_changes"
+  | "conflicted"
+  | "missing_upstream"
+  | "error";
+export interface EinnoteNoteRow {
+  id: string;
+  sub: string;
+  sourceId: string;
+  path: string;
+  mirrorContent: string;
+  mirrorRev: number;
+  mirrorUpdatedAt: string;
+  baseCommitSha: string | null;
+  baseBlobSha: string | null;
+  lastRemoteBlobSha: string | null;
+  syncState: EinnoteSyncState;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface EinnoteConflictRow {
+  id: string;
+  sub: string;
+  noteId: string;
+  baseBlobSha: string | null;
+  remoteBlobSha: string | null;
+  remoteContent: string;
+  detectedAt: string;
+  updatedAt: string;
+}
+
 export interface Store {
   getCredential(sub: string): NextcloudCredential | undefined;
   saveCredential(cred: NextcloudCredential): void;
@@ -406,6 +452,55 @@ export interface Store {
     id: string,
     endDate: string,
   ): EinpillPackagePauseRow | undefined;
+  createEinnoteSource(
+    src: Omit<
+      EinnoteSourceRow,
+      "createdAt" | "updatedAt" | "lastSyncAt" | "lastSyncError" | "lastCommitSha"
+    >,
+  ): EinnoteSourceRow;
+  getEinnoteSource(sub: string, id: string): EinnoteSourceRow | undefined;
+  listEinnoteSources(sub: string): EinnoteSourceRow[];
+  updateEinnoteSourceSync(
+    sub: string,
+    id: string,
+    patch: {
+      lastSyncAt?: string | null;
+      lastSyncError?: string | null;
+      lastCommitSha?: string | null;
+    },
+  ): void;
+  deleteEinnoteSource(sub: string, id: string): boolean;
+  createEinnoteNote(
+    note: Omit<EinnoteNoteRow, "createdAt" | "updatedAt" | "mirrorUpdatedAt">,
+  ): EinnoteNoteRow;
+  getEinnoteNote(sub: string, id: string): EinnoteNoteRow | undefined;
+  getEinnoteNoteByPath(sub: string, sourceId: string, path: string): EinnoteNoteRow | undefined;
+  listEinnoteNotes(sub: string, sourceId?: string): EinnoteNoteRow[];
+  updateEinnoteMirror(
+    sub: string,
+    id: string,
+    content: string,
+    expectedRev?: number,
+  ): EinnoteNoteRow | undefined;
+  updateEinnoteNoteState(
+    sub: string,
+    id: string,
+    patch: {
+      mirrorContent?: string;
+      baseCommitSha?: string | null;
+      baseBlobSha?: string | null;
+      lastRemoteBlobSha?: string | null;
+      syncState?: EinnoteSyncState;
+      incrementMirrorRev?: boolean;
+      expectedMirrorRev?: number;
+    },
+  ): EinnoteNoteRow | undefined;
+  deleteEinnoteNote(sub: string, id: string): boolean;
+  upsertEinnoteConflict(
+    conflict: Omit<EinnoteConflictRow, "detectedAt" | "updatedAt">,
+  ): EinnoteConflictRow;
+  getEinnoteConflict(sub: string, noteId: string): EinnoteConflictRow | undefined;
+  deleteEinnoteConflict(sub: string, noteId: string): void;
   close(): void;
 }
 
@@ -624,6 +719,30 @@ CREATE INDEX IF NOT EXISTS einpill_pauses_med
   ON einpill_package_pauses(sub, medication_id, package_id, start_date);
 CREATE UNIQUE INDEX IF NOT EXISTS einpill_open_pause
   ON einpill_package_pauses(sub, package_id) WHERE end_date IS NULL;
+CREATE TABLE IF NOT EXISTS einnote_sources (
+  id TEXT PRIMARY KEY, sub TEXT NOT NULL, backend TEXT NOT NULL DEFAULT 'github',
+  owner TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  last_sync_at TEXT, last_sync_error TEXT, last_commit_sha TEXT,
+  UNIQUE(sub, backend, owner, repo, branch)
+);
+CREATE INDEX IF NOT EXISTS einnote_sources_sub ON einnote_sources(sub, backend, owner, repo);
+CREATE TABLE IF NOT EXISTS einnote_notes (
+  id TEXT PRIMARY KEY, sub TEXT NOT NULL, source_id TEXT NOT NULL, path TEXT NOT NULL,
+  mirror_content TEXT NOT NULL, mirror_rev INTEGER NOT NULL DEFAULT 1,
+  mirror_updated_at TEXT NOT NULL DEFAULT (datetime('now')), base_commit_sha TEXT, base_blob_sha TEXT,
+  last_remote_blob_sha TEXT, sync_state TEXT NOT NULL DEFAULT 'local_changes',
+  created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE(sub, source_id, path),
+  CHECK (sync_state IN ('synced','local_changes','remote_changes','conflicted','missing_upstream','error'))
+);
+CREATE INDEX IF NOT EXISTS einnote_notes_source ON einnote_notes(sub, source_id, path);
+CREATE TABLE IF NOT EXISTS einnote_conflicts (
+  id TEXT PRIMARY KEY, sub TEXT NOT NULL, note_id TEXT NOT NULL UNIQUE,
+  base_blob_sha TEXT, remote_blob_sha TEXT, remote_content TEXT NOT NULL,
+  detected_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS einnote_conflicts_sub ON einnote_conflicts(sub, note_id);
 `;
 
 /** Additive migrations for existing databases (SCHEMA covers fresh ones). */
@@ -1014,6 +1133,64 @@ export function openStore(path: string): Store {
   );
   const delEinpillPausesForPkg = db.prepare(
     "DELETE FROM einpill_package_pauses WHERE sub = ? AND package_id = ?",
+  );
+
+  const EINNOTE_SOURCE_COLS = `id, sub, backend, owner, repo, branch, created_at AS createdAt,
+    updated_at AS updatedAt, last_sync_at AS lastSyncAt, last_sync_error AS lastSyncError,
+    last_commit_sha AS lastCommitSha`;
+  const putEinnoteSource = db.prepare(
+    "INSERT INTO einnote_sources (id, sub, backend, owner, repo, branch) VALUES (?, ?, ?, ?, ?, ?)",
+  );
+  const getEinnoteSource = db.prepare(
+    `SELECT ${EINNOTE_SOURCE_COLS} FROM einnote_sources WHERE sub = ? AND id = ?`,
+  );
+  const listEinnoteSources = db.prepare(
+    `SELECT ${EINNOTE_SOURCE_COLS} FROM einnote_sources WHERE sub = ? ORDER BY owner, repo, branch`,
+  );
+  const updEinnoteSourceSync = db.prepare(
+    `UPDATE einnote_sources SET last_sync_at = ?, last_sync_error = ?, last_commit_sha = ?, updated_at = datetime('now') WHERE sub = ? AND id = ?`,
+  );
+  const delEinnoteSource = db.prepare("DELETE FROM einnote_sources WHERE sub = ? AND id = ?");
+  const delEinnoteNotesForSource = db.prepare(
+    "DELETE FROM einnote_notes WHERE sub = ? AND source_id = ?",
+  );
+  const delEinnoteConflictsForSource =
+    db.prepare(`DELETE FROM einnote_conflicts WHERE sub = ? AND note_id IN
+       (SELECT id FROM einnote_notes WHERE sub = ? AND source_id = ?)`);
+  const EINNOTE_NOTE_COLS = `id, sub, source_id AS sourceId, path, mirror_content AS mirrorContent,
+    mirror_rev AS mirrorRev, mirror_updated_at AS mirrorUpdatedAt, base_commit_sha AS baseCommitSha,
+    base_blob_sha AS baseBlobSha, last_remote_blob_sha AS lastRemoteBlobSha, sync_state AS syncState,
+    created_at AS createdAt, updated_at AS updatedAt`;
+  const putEinnoteNote =
+    db.prepare(`INSERT INTO einnote_notes (id, sub, source_id, path, mirror_content, mirror_rev, base_commit_sha, base_blob_sha, last_remote_blob_sha, sync_state)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const getEinnoteNote = db.prepare(
+    `SELECT ${EINNOTE_NOTE_COLS} FROM einnote_notes WHERE sub = ? AND id = ?`,
+  );
+  const getEinnoteNotePath = db.prepare(
+    `SELECT ${EINNOTE_NOTE_COLS} FROM einnote_notes WHERE sub = ? AND source_id = ? AND path = ?`,
+  );
+  const listEinnoteNotes = db.prepare(
+    `SELECT ${EINNOTE_NOTE_COLS} FROM einnote_notes WHERE sub = ? ORDER BY source_id, path`,
+  );
+  const listEinnoteNotesSource = db.prepare(
+    `SELECT ${EINNOTE_NOTE_COLS} FROM einnote_notes WHERE sub = ? AND source_id = ? ORDER BY path`,
+  );
+  const delEinnoteNote = db.prepare("DELETE FROM einnote_notes WHERE sub = ? AND id = ?");
+  const delEinnoteConflict = db.prepare(
+    "DELETE FROM einnote_conflicts WHERE sub = ? AND note_id = ?",
+  );
+  const EINNOTE_CONFLICT_COLS = `id, sub, note_id AS noteId, base_blob_sha AS baseBlobSha,
+    remote_blob_sha AS remoteBlobSha, remote_content AS remoteContent,
+    detected_at AS detectedAt, updated_at AS updatedAt`;
+  const putEinnoteConflict =
+    db.prepare(`INSERT INTO einnote_conflicts (id, sub, note_id, base_blob_sha, remote_blob_sha, remote_content)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(note_id) DO UPDATE SET base_blob_sha = excluded.base_blob_sha,
+       remote_blob_sha = excluded.remote_blob_sha, remote_content = excluded.remote_content,
+       updated_at = datetime('now')`);
+  const getEinnoteConflict = db.prepare(
+    `SELECT ${EINNOTE_CONFLICT_COLS} FROM einnote_conflicts WHERE sub = ? AND note_id = ?`,
   );
 
   const escapeLike = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -1451,6 +1628,117 @@ export function openStore(path: string): Store {
       if (res.changes === 0) return undefined;
       return getEinpillPause.get(sub, id) as unknown as EinpillPackagePauseRow;
     },
+    createEinnoteSource: (src) => {
+      putEinnoteSource.run(src.id, src.sub, src.backend, src.owner, src.repo, src.branch);
+      return getEinnoteSource.get(src.sub, src.id) as unknown as EinnoteSourceRow;
+    },
+    getEinnoteSource: (sub, id) =>
+      getEinnoteSource.get(sub, id) as unknown as EinnoteSourceRow | undefined,
+    listEinnoteSources: (sub) => listEinnoteSources.all(sub) as unknown as EinnoteSourceRow[],
+    updateEinnoteSourceSync: (sub, id, patch) => {
+      const row = getEinnoteSource.get(sub, id) as unknown as EinnoteSourceRow | undefined;
+      if (!row) return;
+      updEinnoteSourceSync.run(
+        patch.lastSyncAt !== undefined ? patch.lastSyncAt : row.lastSyncAt,
+        patch.lastSyncError !== undefined ? patch.lastSyncError : row.lastSyncError,
+        patch.lastCommitSha !== undefined ? patch.lastCommitSha : row.lastCommitSha,
+        sub,
+        id,
+      );
+    },
+    deleteEinnoteSource: (sub, id) => {
+      db.exec("BEGIN");
+      try {
+        delEinnoteConflictsForSource.run(sub, sub, id);
+        delEinnoteNotesForSource.run(sub, id);
+        const res = delEinnoteSource.run(sub, id);
+        db.exec("COMMIT");
+        return res.changes > 0;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+    createEinnoteNote: (note) => {
+      putEinnoteNote.run(
+        note.id,
+        note.sub,
+        note.sourceId,
+        note.path,
+        note.mirrorContent,
+        note.mirrorRev,
+        note.baseCommitSha,
+        note.baseBlobSha,
+        note.lastRemoteBlobSha,
+        note.syncState,
+      );
+      return getEinnoteNote.get(note.sub, note.id) as unknown as EinnoteNoteRow;
+    },
+    getEinnoteNote: (sub, id) =>
+      getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow | undefined,
+    getEinnoteNoteByPath: (sub, sourceId, path) =>
+      getEinnoteNotePath.get(sub, sourceId, path) as unknown as EinnoteNoteRow | undefined,
+    listEinnoteNotes: (sub, sourceId) =>
+      (sourceId === undefined
+        ? listEinnoteNotes.all(sub)
+        : listEinnoteNotesSource.all(sub, sourceId)) as unknown as EinnoteNoteRow[],
+    updateEinnoteMirror: (sub, id, content, expectedRev) => {
+      const row = getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow | undefined;
+      if (!row || (expectedRev !== undefined && row.mirrorRev !== expectedRev)) return undefined;
+      db.prepare(`UPDATE einnote_notes SET mirror_content = ?, mirror_rev = mirror_rev + 1,
+         mirror_updated_at = datetime('now'), sync_state = CASE WHEN sync_state = 'synced' THEN 'local_changes' ELSE sync_state END,
+         updated_at = datetime('now') WHERE sub = ? AND id = ?`).run(content, sub, id);
+      return getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow;
+    },
+    updateEinnoteNoteState: (sub, id, patch) => {
+      const row = getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow | undefined;
+      if (
+        !row ||
+        (patch.expectedMirrorRev !== undefined && row.mirrorRev !== patch.expectedMirrorRev)
+      )
+        return undefined;
+      db.prepare(`UPDATE einnote_notes SET mirror_content = ?, mirror_rev = mirror_rev + ?,
+         mirror_updated_at = CASE WHEN ? THEN datetime('now') ELSE mirror_updated_at END,
+         base_commit_sha = ?, base_blob_sha = ?, last_remote_blob_sha = ?, sync_state = ?, updated_at = datetime('now')
+         WHERE sub = ? AND id = ?`).run(
+        patch.mirrorContent !== undefined ? patch.mirrorContent : row.mirrorContent,
+        patch.incrementMirrorRev ? 1 : 0,
+        patch.incrementMirrorRev ? 1 : 0,
+        patch.baseCommitSha !== undefined ? patch.baseCommitSha : row.baseCommitSha,
+        patch.baseBlobSha !== undefined ? patch.baseBlobSha : row.baseBlobSha,
+        patch.lastRemoteBlobSha !== undefined ? patch.lastRemoteBlobSha : row.lastRemoteBlobSha,
+        patch.syncState ?? row.syncState,
+        sub,
+        id,
+      );
+      return getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow;
+    },
+    deleteEinnoteNote: (sub, id) => {
+      db.exec("BEGIN");
+      try {
+        delEinnoteConflict.run(sub, id);
+        const res = delEinnoteNote.run(sub, id);
+        db.exec("COMMIT");
+        return res.changes > 0;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+    upsertEinnoteConflict: (conflict) => {
+      putEinnoteConflict.run(
+        conflict.id,
+        conflict.sub,
+        conflict.noteId,
+        conflict.baseBlobSha,
+        conflict.remoteBlobSha,
+        conflict.remoteContent,
+      );
+      return getEinnoteConflict.get(conflict.sub, conflict.noteId) as unknown as EinnoteConflictRow;
+    },
+    getEinnoteConflict: (sub, noteId) =>
+      getEinnoteConflict.get(sub, noteId) as unknown as EinnoteConflictRow | undefined,
+    deleteEinnoteConflict: (sub, noteId) => void delEinnoteConflict.run(sub, noteId),
     close: () => db.close(),
   };
 }
