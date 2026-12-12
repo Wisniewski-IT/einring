@@ -149,6 +149,7 @@ const note: EinnoteNote = {
   mirrorRev: 1,
   mirrorUpdatedAt: "2026-01-01T00:00:00Z",
   syncState: "synced",
+  ttsLanguage: null,
   conflicted: false,
 };
 

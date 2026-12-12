@@ -50,5 +50,29 @@
   "listingTruncated": "La liste est tronquée ; utilisez la saisie manuelle si une entrée manque.",
   "removeSourceWarning": "La suppression de cette source supprime toutes ses notes, le contenu miroir et les modifications non synchronisées d'einring. Le dépôt amont n'est pas modifié.",
   "confirmRemoveSource": "Supprimer définitivement",
-  "cancelRemove": "Annuler"
+  "cancelRemove": "Annuler",
+  "tts": {
+    "playAll": "Lire la note à voix haute",
+    "pause": "Pause",
+    "resume": "Reprendre",
+    "stop": "Arrêter",
+    "loading": "Génération…",
+    "passages": "Passages",
+    "playPassage": "Lire le passage {{index}}",
+    "language": "Langue de lecture",
+    "languageAuto": "Automatique",
+    "voice": "Voix",
+    "nothingToRead": "Rien à lire dans cette note.",
+    "noVoice": "Aucune voix n'est installée pour cette langue.",
+    "noLanguage": "La langue de la note n'a pas pu être détectée — veuillez en choisir une manuellement.",
+    "error": "La lecture à voix haute a échoué.",
+    "lang_de": "Allemand",
+    "lang_en": "Anglais",
+    "lang_fr": "Français",
+    "lang_ru": "Russe",
+    "kind_heading": "Titre",
+    "kind_paragraph": "Paragraphe",
+    "kind_list": "Liste",
+    "kind_blockquote": "Citation"
+  }
 }

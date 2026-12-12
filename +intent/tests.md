@@ -501,3 +501,13 @@
 - No force-push or history rewrite occurs in normal sync, including non-fast-forward handling (SC-008).
 - A connected user can select repository and branch from connection-populated lists without typing names or the token, manual entry remains available, and listing failures surface localized errors without credential exposure (SC-009).
 - Removing a source first warns that all of its notes, mirror content and unsynchronized changes are removed from einring (upstream unaffected) and deletes only after explicit confirmation; cancel leaves everything untouched (FR-021).
+
+### A60 EinNote read-aloud/TTS (spec: `+wit/specs/einring/einnote-tts/`)
+
+- A user can play, pause/resume and stop a whole note; stop restarts playback from the beginning; code blocks and other non-prose constructs are never spoken (SC-001).
+- A user can play an individual prose block; starting any playback ends any other active playback within the editor (SC-002).
+- Two notes in different languages are each read in their own language without user intervention; a manual per-note language override corrects detection, persists, and can be reset to auto-detect (SC-003).
+- Voice selection persists per user+language; a language without an installed voice yields a localized no-voice state and no substitution with another language or unconfigured service (SC-004).
+- Playback works in the Android WebView build with the same controls and voice output as the browser (SC-005; manual verification).
+- Edited note text produces new audio while unchanged playback reuses the cached artifact; concurrent generation is bounded by the configured semaphore and oversized or unspeakable input is rejected (SC-006).
+- A default deployment serves voices for de/en/fr/ru fully self-hosted; no note content leaves the einring infrastructure; voice assets are pinned and hash-verified (SC-007).

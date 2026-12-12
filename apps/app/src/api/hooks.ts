@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useAuth } from "~/auth/AuthProvider";
 import { config } from "~/config";
 import { createApi } from "./client";
@@ -34,6 +34,8 @@ import type {
   EinnoteSyncAllResponse,
   EinnoteSyncResponse,
   EinnoteTreeResponse,
+  EinnoteTtsPreferences,
+  EinnoteTtsVoicesResponse,
   EinpillMedicationInput,
   EinpillMedicationResponse,
   EinpillMedications,
@@ -168,6 +170,8 @@ export const keys = {
   einnoteTree: (sourceId: string, path: string) => ["einnote", "tree", sourceId, path] as const,
   einnoteRepos: ["einnote", "repos"] as const,
   einnoteBranches: (owner: string, repo: string) => ["einnote", "branches", owner, repo] as const,
+  einnoteTtsVoices: ["einnote", "tts", "voices"] as const,
+  einnoteTtsPreferences: ["einnote", "tts", "preferences"] as const,
   authentikHealth: ["authentik", "health"] as const,
   nextcloudSettings: ["nextcloud", "settings"] as const,
   modulePrefs: ["settings", "modules"] as const,
@@ -2532,4 +2536,58 @@ export function useEinnoteMutations() {
       onSuccess: invalidate,
     }),
   };
+}
+
+export function useEinnoteTtsVoices() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteTtsVoices,
+    queryFn: ({ signal }) => api.get<EinnoteTtsVoicesResponse>("/einnote/tts/voices", signal),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useEinnoteTtsPreferences() {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.einnoteTtsPreferences,
+    queryFn: ({ signal }) => api.get<EinnoteTtsPreferences>("/einnote/tts/preferences", signal),
+  });
+}
+
+export function useEinnoteTtsMutations() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return {
+    setTtsLanguage: useMutation({
+      mutationFn: (input: { id: string; language: string | null }) =>
+        api.put<EinnoteNoteResponse>(`/einnote/notes/${input.id}/tts-language`, {
+          language: input.language,
+        }),
+      onSuccess: (res, input) => {
+        qc.setQueryData<EinnoteNoteResponse>(keys.einnoteNote(input.id), (old) => ({
+          ...(old ?? {}),
+          note: res.note,
+          conflict: res.conflict ?? old?.conflict ?? null,
+        }));
+      },
+    }),
+    saveTtsPreferences: useMutation({
+      mutationFn: (prefs: EinnoteTtsPreferences) =>
+        api.put<EinnoteTtsPreferences>("/einnote/tts/preferences", prefs),
+      onSuccess: (res) => {
+        qc.setQueryData(keys.einnoteTtsPreferences, res);
+      },
+    }),
+  };
+}
+
+/** Authenticated synthesis fetch for the playback controller — memoized:
+ * consumers key effects on its identity. */
+export function useEinnoteTtsFetch() {
+  const api = useApi();
+  return useCallback(
+    (text: string, voice: string) => api.postBlob("/einnote/tts/synthesize", { text, voice }),
+    [api],
+  );
 }

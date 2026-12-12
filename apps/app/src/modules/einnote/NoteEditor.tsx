@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import type { EinnoteNote } from "~/api/types";
 import { protectedBlockFilter } from "./protectedBlocks";
+import { TtsControls } from "./TtsControls";
 import "./editor-theme.css";
 
 export function NoteEditor({
@@ -59,6 +60,7 @@ export function NoteEditor({
           {t("modules.einnote.closeEditor")}
         </Button>
       </div>
+      <TtsControls note={note} />
       <div ref={hostRef} className="einnote-editor" data-testid="einnote-live-editor" />
     </div>
   );

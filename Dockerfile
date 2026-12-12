@@ -26,9 +26,19 @@ RUN pnpm --filter @einring/tokens build \
  && pnpm --filter @einring/bff build \
  && pnpm --filter @einring/bff deploy --prod --legacy /out/bff
 
-FROM node:22-alpine
-# musicdl module: yt-dlp worker needs python3 + ffmpeg on PATH
-RUN apk add --no-cache python3 yt-dlp ffmpeg git
+# Runtime base is Debian slim, not alpine (owner decision 2026-12-12, einnote-tts
+# spec): piper TTS needs glibc onnxruntime wheels — the alpine edge/testing
+# piper-tts package requires python3~3.14, which no stable alpine ships.
+FROM node:22-bookworm-slim
+# musicdl module: yt-dlp worker needs python3 + ffmpeg on PATH;
+# einnote TTS: piper-tts (pinned) — pip installs into the system python, which
+# is acceptable in a single-purpose container image.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-pip ffmpeg git ca-certificates \
+ && pip3 install --no-cache-dir --break-system-packages yt-dlp piper-tts==1.9.0 \
+ && apt-get purge -y python3-pip \
+ && apt-get autoremove -y \
+ && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production PORT=3000 HOST=0.0.0.0 DATA_DIR=/data STATIC_DIR=/srv/web
 WORKDIR /srv/bff
 COPY --from=build /out/bff ./
@@ -39,5 +49,5 @@ RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME ["/data"]
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=3s CMD wget -qO- http://127.0.0.1:3000/healthz || exit 1
+HEALTHCHECK --interval=30s --timeout=3s CMD node -e "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 CMD ["node", "dist/server.js"]

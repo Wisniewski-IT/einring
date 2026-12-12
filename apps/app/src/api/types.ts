@@ -1350,7 +1350,23 @@ export interface EinnoteNote {
   mirrorRev: number;
   mirrorUpdatedAt: string;
   syncState: EinnoteSyncState;
+  ttsLanguage: string | null;
   conflicted: boolean;
+}
+
+export interface EinnoteTtsVoice {
+  id: string;
+  language: string;
+  label: string;
+  quality: string;
+}
+
+export interface EinnoteTtsVoicesResponse {
+  voices: EinnoteTtsVoice[];
+}
+
+export interface EinnoteTtsPreferences {
+  voices: Record<string, string>;
 }
 
 export interface EinnoteConflict {

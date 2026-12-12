@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../config.js";
 import { fakeFetch, json, TEST_USER, testApp, testEnv } from "../../test-utils.js";
 import { EinGit, runGit } from "./git.js";
+import { ttsCacheSeed } from "./tts.js";
 
 async function git(cwd: string, args: string[]) {
   return (await runGit(args, { cwd })).toString("utf8").trim();
@@ -475,5 +476,135 @@ describe("einnote API", () => {
       "https://ghes.example.com/o/r.git",
     );
     expect(EinGit.repoUrl("file:///tmp/remotes", "o", "r")).toBe("file:///tmp/remotes/o/r.git");
+  });
+});
+
+describe("einnote TTS API", () => {
+  it("lists the default voice catalog without urls or hashes (FR-009)", async () => {
+    const { app, auth } = await testApp({ config: tempConfig() });
+    const res = await app.inject({ method: "GET", url: "/api/einnote/tts/voices", headers: auth });
+    expect(res.statusCode).toBe(200);
+    const voices = res.json().voices;
+    expect(voices.length).toBeGreaterThanOrEqual(8);
+    for (const lang of ["de", "en", "fr", "ru"]) {
+      expect(
+        voices.filter((v: { language: string }) => v.language === lang).length,
+      ).toBeGreaterThanOrEqual(1);
+    }
+    expect(voices[0].url).toBeUndefined();
+    expect(voices[0].sha256).toBeUndefined();
+    expect(voices[0]).toMatchObject({ id: expect.any(String), label: expect.any(String) });
+  });
+
+  it("rejects invalid synthesize requests before any generation (T004)", async () => {
+    const { app, auth } = await testApp({ config: tempConfig() });
+    const post = (payload: object) =>
+      app.inject({
+        method: "POST",
+        url: "/api/einnote/tts/synthesize",
+        headers: jsonHeaders(auth),
+        payload,
+      });
+    expect((await post({})).statusCode).toBe(400);
+    expect((await post({ text: "hi" })).statusCode).toBe(400);
+    const unknown = await post({ text: "hello", voice: "no-such-voice" });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json().error).toBe("unknown_voice");
+    const empty = await post({ text: "   ", voice: "en-amy-low" });
+    expect(empty.statusCode).toBe(422);
+    expect(empty.json().error).toBe("empty");
+    const long = await post({ text: "x".repeat(2001), voice: "en-amy-low" });
+    expect(long.statusCode).toBe(422);
+    expect(long.json().error).toBe("too_long");
+  });
+
+  it("serves cached audio without generation (FR-010)", async () => {
+    const config = tempConfig();
+    const cacheDir = join(config.DATA_DIR, "einnote", "tts", "cache");
+    ttsCacheSeed(cacheDir, "en-amy-low", "cached sentence", Buffer.from("cached-audio"));
+    const { app, auth } = await testApp({ config });
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/einnote/tts/synthesize",
+      headers: jsonHeaders(auth),
+      payload: { text: "cached sentence", voice: "en-amy-low" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-type"]).toContain("audio/ogg");
+    expect(res.rawPayload.toString()).toBe("cached-audio");
+  });
+
+  it("stores and resets the per-note language override, scoped per user (FR-006)", async () => {
+    const { app, store, auth } = await testApp({
+      config: tempConfig(),
+      verifyToken: async (token) => (token === "other-token" ? { sub: "other-user" } : TEST_USER),
+    });
+    const { note } = await seedNote(store);
+    const put = (language: string | null, headers: Record<string, string> = auth) =>
+      app.inject({
+        method: "PUT",
+        url: `/api/einnote/notes/${note.id}/tts-language`,
+        headers: jsonHeaders(headers),
+        payload: { language },
+      });
+    expect((await put("fr")).statusCode).toBe(200);
+    const fetched = await app.inject({
+      method: "GET",
+      url: `/api/einnote/notes/${note.id}`,
+      headers: auth,
+    });
+    expect(fetched.json().note.ttsLanguage).toBe("fr");
+    expect((await put("not a language")).statusCode).toBe(400);
+    expect((await put(null)).json().note.ttsLanguage).toBeNull();
+    expect((await put("de", { authorization: "Bearer other-token" })).statusCode).toBe(404);
+  });
+
+  it("roundtrips per-user voice preferences and validates voice ids (FR-007)", async () => {
+    const { app, auth } = await testApp({
+      config: tempConfig(),
+      verifyToken: async (token) => (token === "other-token" ? { sub: "other-user" } : TEST_USER),
+    });
+    const other = { authorization: "Bearer other-token" };
+    const get = (headers = auth) =>
+      app.inject({ method: "GET", url: "/api/einnote/tts/preferences", headers });
+    expect((await get()).json().voices).toEqual({});
+    const put = await app.inject({
+      method: "PUT",
+      url: "/api/einnote/tts/preferences",
+      headers: jsonHeaders(auth),
+      payload: { voices: { de: "de-ramona-low", en: "en-amy-low" } },
+    });
+    expect(put.statusCode).toBe(200);
+    expect((await get()).json().voices).toEqual({ de: "de-ramona-low", en: "en-amy-low" });
+    expect((await get(other)).json().voices).toEqual({});
+    const badVoice = await app.inject({
+      method: "PUT",
+      url: "/api/einnote/tts/preferences",
+      headers: jsonHeaders(auth),
+      payload: { voices: { de: "no-such-voice" } },
+    });
+    expect(badVoice.statusCode).toBe(422);
+    const badShape = await app.inject({
+      method: "PUT",
+      url: "/api/einnote/tts/preferences",
+      headers: jsonHeaders(auth),
+      payload: { voices: { "not valid!!": "de-ramona-low" } },
+    });
+    expect(badShape.statusCode).toBe(400);
+  });
+
+  it("drops preferences pointing at voices removed from the catalog", async () => {
+    const { app, store, auth } = await testApp({ config: tempConfig() });
+    store.saveModuleSettings(
+      TEST_USER.sub,
+      "einnote-tts",
+      JSON.stringify({ voices: { de: "de-ramona-low", en: "removed-voice" } }),
+    );
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/einnote/tts/preferences",
+      headers: auth,
+    });
+    expect(res.json().voices).toEqual({ de: "de-ramona-low" });
   });
 });

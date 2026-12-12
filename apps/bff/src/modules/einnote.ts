@@ -8,6 +8,13 @@ import { connectorCred, connectorGet } from "./connectors.js";
 import { resolveConflict } from "./einnote/conflicts.js";
 import { EinGit } from "./einnote/git.js";
 import { enqueueKeyed, runSourceSync } from "./einnote/sync.js";
+import {
+  DEFAULT_TTS_VOICES,
+  PiperTtsProvider,
+  TtsError,
+  TtsService,
+  type TtsVoiceConfig,
+} from "./einnote/tts.js";
 import { apiBase } from "./github.js";
 import type { BffModule } from "./types.js";
 
@@ -90,6 +97,58 @@ const configSchema = z.object({
     .max(10 * 1024 * 1024)
     .default(1024 * 1024),
   GIT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
+  /**
+   * JSON array of TTS voices: {id, language, label, quality, url, sha256, jsonSha256?}.
+   * `url` is the .onnx URL; the piper config is fetched from `<url>.json`.
+   * Unset = the built-in default catalog covering de/en/fr/ru (FR-009).
+   */
+  TTS_VOICES: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      if (value === undefined || value.trim() === "") return undefined;
+      const entry = z.object({
+        id: z.string().regex(/^[a-z0-9-]{1,64}$/),
+        language: z.string().regex(/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/),
+        label: z.string().min(1).max(80),
+        quality: z.string().min(1).max(20),
+        url: z.url().refine((u) => u.endsWith(".onnx"), "must be the .onnx URL"),
+        sha256: z.string().regex(/^[0-9a-f]{64}$/),
+        jsonSha256: z
+          .string()
+          .regex(/^[0-9a-f]{64}$/)
+          .optional(),
+      });
+      try {
+        const parsed = z.array(entry).min(1).max(100).safeParse(JSON.parse(value));
+        if (!parsed.success) {
+          ctx.addIssue({ code: "custom", message: "must be a JSON array of TTS voice entries" });
+          return z.NEVER;
+        }
+        const ids = new Set<string>();
+        for (const v of parsed.data) {
+          if (ids.has(v.id)) {
+            ctx.addIssue({ code: "custom", message: `duplicate voice id "${v.id}"` });
+            return z.NEVER;
+          }
+          ids.add(v.id);
+        }
+        return parsed.data as TtsVoiceConfig[];
+      } catch {
+        ctx.addIssue({ code: "custom", message: "must be valid JSON" });
+        return z.NEVER;
+      }
+    }),
+  TTS_MAX_CHARS: z.coerce.number().int().min(100).max(20_000).default(2000),
+  TTS_CACHE_MB: z.coerce
+    .number()
+    .int()
+    .min(16)
+    .max(64 * 1024)
+    .default(512),
+  TTS_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
+  TTS_QUEUE: z.coerce.number().int().min(0).max(64).default(8),
+  TTS_TIMEOUT_MS: z.coerce.number().int().min(5000).max(600_000).default(60_000),
 });
 type EinnoteConfig = z.infer<typeof configSchema>;
 
@@ -125,6 +184,7 @@ function apiNote(row: EinnoteNoteRow, conflicted = false) {
     mirrorRev: row.mirrorRev,
     mirrorUpdatedAt: row.mirrorUpdatedAt,
     syncState: row.syncState,
+    ttsLanguage: row.ttsLanguage ?? null,
     conflicted,
   };
 }
@@ -197,7 +257,7 @@ async function registerPath(
 
 export const einnoteModule: BffModule<EinnoteConfig> = {
   id: "einnote",
-  version: "0.1.0",
+  version: "0.2.0",
   requires: ["github"],
   configSchema,
 
@@ -213,6 +273,113 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
 
     const connectionFor = (sub: string) =>
       githubUsable(ctx) ? connectorCred(ctx, sub, "github") : null;
+
+    // --- Read-aloud (TTS, spec: einnote-tts) ---
+    const ttsDir = join(ctx.config.DATA_DIR, "einnote", "tts");
+    const tts = new TtsService(
+      {
+        voices: config.TTS_VOICES ?? DEFAULT_TTS_VOICES,
+        maxChars: config.TTS_MAX_CHARS,
+        cacheMb: config.TTS_CACHE_MB,
+        concurrency: config.TTS_CONCURRENCY,
+        queue: config.TTS_QUEUE,
+        timeoutMs: config.TTS_TIMEOUT_MS,
+      },
+      new PiperTtsProvider(join(ttsDir, "voices"), config.TTS_TIMEOUT_MS),
+      join(ttsDir, "cache"),
+    );
+
+    type TtsReply = { code: (n: number) => { send: (b: unknown) => unknown } };
+    const ttsErrorReply = (err: unknown, reply: TtsReply) => {
+      if (err instanceof TtsError) {
+        const status =
+          err.code === "unknown_voice"
+            ? 404
+            : err.code === "empty" || err.code === "too_long"
+              ? 422
+              : err.code === "unavailable" || err.code === "queue_full"
+                ? 503
+                : 502;
+        return reply.code(status).send({ error: err.code });
+      }
+      return reply.code(502).send({ error: "generation_failed" });
+    };
+
+    api.get("/tts/voices", async () => ({ voices: tts.voices() }));
+
+    api.post("/tts/synthesize", async (req, reply) => {
+      const parsed = z
+        .object({
+          text: z
+            .string()
+            .min(1)
+            .max(config.TTS_MAX_CHARS * 4),
+          voice: z.string().regex(/^[a-z0-9-]{1,64}$/),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid request" });
+      try {
+        const result = await tts.synthesize(parsed.data.text, parsed.data.voice);
+        return reply
+          .header("content-type", result.contentType)
+          .header("cache-control", "private, max-age=3600")
+          .send(result.audio);
+      } catch (err) {
+        return ttsErrorReply(err, reply);
+      }
+    });
+
+    const languageSchema = z
+      .string()
+      .regex(/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/, "invalid language")
+      .nullable();
+
+    api.put("/notes/:id/tts-language", async (req, reply) => {
+      const note = store.getEinnoteNote(req.user.sub, (req.params as { id: string }).id);
+      if (!note) return reply.code(404).send({ error: "note not found" });
+      const parsed = z.object({ language: languageSchema }).safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid language" });
+      const updated = store.setEinnoteTtsLanguage(req.user.sub, note.id, parsed.data.language);
+      return { note: apiNote(updated ?? note) };
+    });
+
+    interface TtsPrefs {
+      voices: Record<string, string>;
+    }
+    const readTtsPrefs = (sub: string): TtsPrefs => {
+      const raw = store.getModuleSettings(sub, "einnote-tts");
+      if (!raw) return { voices: {} };
+      try {
+        const parsed = JSON.parse(raw) as { voices?: Record<string, string> };
+        const voices: Record<string, string> = {};
+        for (const [lang, voiceId] of Object.entries(parsed.voices ?? {})) {
+          if (typeof voiceId === "string" && tts.findVoice(voiceId)) voices[lang] = voiceId;
+        }
+        return { voices };
+      } catch {
+        return { voices: {} };
+      }
+    };
+
+    api.get("/tts/preferences", async (req) => readTtsPrefs(req.user.sub));
+
+    api.put("/tts/preferences", async (req, reply) => {
+      const parsed = z
+        .object({
+          voices: z.record(
+            z.string().regex(/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})?$/),
+            z.string().regex(/^[a-z0-9-]{1,64}$/),
+          ),
+        })
+        .safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "invalid preferences" });
+      for (const voiceId of Object.values(parsed.data.voices)) {
+        if (!tts.findVoice(voiceId)) return reply.code(422).send({ error: "unknown_voice" });
+      }
+      const prefs: TtsPrefs = { voices: parsed.data.voices };
+      store.saveModuleSettings(req.user.sub, "einnote-tts", JSON.stringify(prefs));
+      return prefs;
+    });
 
     api.get("/repos", async (req, reply) => {
       const cred = connectionFor(req.user.sub);

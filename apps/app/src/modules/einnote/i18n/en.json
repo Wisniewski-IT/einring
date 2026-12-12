@@ -50,5 +50,29 @@
   "listingTruncated": "The list is truncated; use manual entry if an entry is missing.",
   "removeSourceWarning": "Removing this source deletes all its notes, mirror content and unsynchronized changes from einring. The upstream repository is not changed.",
   "confirmRemoveSource": "Remove permanently",
-  "cancelRemove": "Cancel"
+  "cancelRemove": "Cancel",
+  "tts": {
+    "playAll": "Read note aloud",
+    "pause": "Pause",
+    "resume": "Resume",
+    "stop": "Stop",
+    "loading": "Generating…",
+    "passages": "Passages",
+    "playPassage": "Play passage {{index}}",
+    "language": "Reading language",
+    "languageAuto": "Automatic",
+    "voice": "Voice",
+    "nothingToRead": "Nothing to read in this note.",
+    "noVoice": "No voice is installed for this language.",
+    "noLanguage": "The note language could not be detected — choose one manually.",
+    "error": "Reading aloud failed.",
+    "lang_de": "German",
+    "lang_en": "English",
+    "lang_fr": "French",
+    "lang_ru": "Russian",
+    "kind_heading": "Heading",
+    "kind_paragraph": "Paragraph",
+    "kind_list": "List",
+    "kind_blockquote": "Quote"
+  }
 }

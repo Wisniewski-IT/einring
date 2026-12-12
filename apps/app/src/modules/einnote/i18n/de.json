@@ -50,5 +50,29 @@
   "listingTruncated": "Die Liste ist gekürzt; nutze die manuelle Eingabe, falls ein Eintrag fehlt.",
   "removeSourceWarning": "Das Entfernen dieser Quelle löscht alle ihre Notizen, Spiegelinhalte und nicht synchronisierten Änderungen aus einring. Das Upstream-Repository bleibt unverändert.",
   "confirmRemoveSource": "Endgültig entfernen",
-  "cancelRemove": "Abbrechen"
+  "cancelRemove": "Abbrechen",
+  "tts": {
+    "playAll": "Notiz vorlesen",
+    "pause": "Pause",
+    "resume": "Fortsetzen",
+    "stop": "Stopp",
+    "loading": "Wird erzeugt…",
+    "passages": "Abschnitte",
+    "playPassage": "Abschnitt {{index}} abspielen",
+    "language": "Vorlesesprache",
+    "languageAuto": "Automatisch",
+    "voice": "Stimme",
+    "nothingToRead": "In dieser Notiz gibt es nichts vorzulesen.",
+    "noVoice": "Für diese Sprache ist keine Stimme installiert.",
+    "noLanguage": "Die Sprache der Notiz konnte nicht erkannt werden — bitte manuell wählen.",
+    "error": "Das Vorlesen ist fehlgeschlagen.",
+    "lang_de": "Deutsch",
+    "lang_en": "Englisch",
+    "lang_fr": "Französisch",
+    "lang_ru": "Russisch",
+    "kind_heading": "Überschrift",
+    "kind_paragraph": "Absatz",
+    "kind_list": "Liste",
+    "kind_blockquote": "Zitat"
+  }
 }

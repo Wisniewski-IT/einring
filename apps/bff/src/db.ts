@@ -256,6 +256,8 @@ export interface EinnoteNoteRow {
   baseBlobSha: string | null;
   lastRemoteBlobSha: string | null;
   syncState: EinnoteSyncState;
+  /** Per-note TTS language override (FR-006); null = auto-detect. */
+  ttsLanguage: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -471,7 +473,7 @@ export interface Store {
   ): void;
   deleteEinnoteSource(sub: string, id: string): boolean;
   createEinnoteNote(
-    note: Omit<EinnoteNoteRow, "createdAt" | "updatedAt" | "mirrorUpdatedAt">,
+    note: Omit<EinnoteNoteRow, "createdAt" | "updatedAt" | "mirrorUpdatedAt" | "ttsLanguage">,
   ): EinnoteNoteRow;
   getEinnoteNote(sub: string, id: string): EinnoteNoteRow | undefined;
   getEinnoteNoteByPath(sub: string, sourceId: string, path: string): EinnoteNoteRow | undefined;
@@ -494,6 +496,11 @@ export interface Store {
       incrementMirrorRev?: boolean;
       expectedMirrorRev?: number;
     },
+  ): EinnoteNoteRow | undefined;
+  setEinnoteTtsLanguage(
+    sub: string,
+    id: string,
+    language: string | null,
   ): EinnoteNoteRow | undefined;
   deleteEinnoteNote(sub: string, id: string): boolean;
   upsertEinnoteConflict(
@@ -732,6 +739,7 @@ CREATE TABLE IF NOT EXISTS einnote_notes (
   mirror_content TEXT NOT NULL, mirror_rev INTEGER NOT NULL DEFAULT 1,
   mirror_updated_at TEXT NOT NULL DEFAULT (datetime('now')), base_commit_sha TEXT, base_blob_sha TEXT,
   last_remote_blob_sha TEXT, sync_state TEXT NOT NULL DEFAULT 'local_changes',
+  tts_language TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE(sub, source_id, path),
   CHECK (sync_state IN ('synced','local_changes','remote_changes','conflicted','missing_upstream','error'))
@@ -806,6 +814,12 @@ function migrate(db: DatabaseSync) {
   );
   if (!einpillMedCols.has("cycle_days")) {
     db.exec("ALTER TABLE einpill_medications ADD COLUMN cycle_days INTEGER");
+  }
+  const einnoteNoteCols = new Set(
+    (db.prepare("PRAGMA table_info(einnote_notes)").all() as { name: string }[]).map((c) => c.name),
+  );
+  if (!einnoteNoteCols.has("tts_language")) {
+    db.exec("ALTER TABLE einnote_notes ADD COLUMN tts_language TEXT");
   }
 }
 
@@ -1160,7 +1174,7 @@ export function openStore(path: string): Store {
   const EINNOTE_NOTE_COLS = `id, sub, source_id AS sourceId, path, mirror_content AS mirrorContent,
     mirror_rev AS mirrorRev, mirror_updated_at AS mirrorUpdatedAt, base_commit_sha AS baseCommitSha,
     base_blob_sha AS baseBlobSha, last_remote_blob_sha AS lastRemoteBlobSha, sync_state AS syncState,
-    created_at AS createdAt, updated_at AS updatedAt`;
+    tts_language AS ttsLanguage, created_at AS createdAt, updated_at AS updatedAt`;
   const putEinnoteNote =
     db.prepare(`INSERT INTO einnote_notes (id, sub, source_id, path, mirror_content, mirror_rev, base_commit_sha, base_blob_sha, last_remote_blob_sha, sync_state)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -1711,6 +1725,14 @@ export function openStore(path: string): Store {
         sub,
         id,
       );
+      return getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow;
+    },
+    setEinnoteTtsLanguage: (sub, id, language) => {
+      const row = getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow | undefined;
+      if (!row) return undefined;
+      db.prepare(
+        "UPDATE einnote_notes SET tts_language = ?, updated_at = datetime('now') WHERE sub = ? AND id = ?",
+      ).run(language, sub, id);
       return getEinnoteNote.get(sub, id) as unknown as EinnoteNoteRow;
     },
     deleteEinnoteNote: (sub, id) => {
