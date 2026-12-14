@@ -17,7 +17,7 @@ Einring ships as a single Docker image: the Fastify BFF serves the API under `/a
 
 ### From CI (default)
 
-`.github/workflows/build.yml` builds and pushes `ghcr.io/manfredwisniewski/einring` to GHCR on every push to `main`, every `v*` tag, and manual dispatch — `linux/amd64` + `linux/arm64`, tagged by commit SHA (plus the tag name for releases).
+`.github/workflows/build.yml` builds and pushes `ghcr.io/wisniewski-it/einring` to GHCR on every push to `main`, every `v*` tag, and manual dispatch — `linux/amd64` + `linux/arm64`, tagged by commit SHA (plus the tag name for releases).
 
 The workflow needs two repository **variables** (Settings → Secrets and variables → Actions → *Variables*, not secrets — they are public OIDC config baked into the web bundle):
 
@@ -29,8 +29,8 @@ The workflow needs two repository **variables** (Settings → Secrets and variab
 Then on the Docker host (GHCR login only needed while the package is private):
 
 ```bash
-docker pull ghcr.io/manfredwisniewski/einring:sha-<commit>
-# or a release tag: ghcr.io/manfredwisniewski/einring:v1.0.0
+docker pull ghcr.io/wisniewski-it/einring:sha-<commit>
+# or a release tag: ghcr.io/wisniewski-it/einring:v1.0.0
 ```
 
 ### Local build (alternative)
@@ -142,7 +142,7 @@ docker run -d --name einring \
   --env-file .env \
   -v einring-data:/data \
   --restart unless-stopped \
-  ghcr.io/manfredwisniewski/einring:sha-<commit>
+  ghcr.io/wisniewski-it/einring:sha-<commit>
 ```
 
 The container runs as the `node` user and exposes a health check on `/healthz`. `/data` holds the SQLite databases (`einring.sqlite` for Nextcloud credentials/wiki mirror/csv-manager, `school.sqlite` for the school module when enabled) and the `einmusic/` upload directory — it is the only state.
@@ -152,7 +152,7 @@ The container runs as the `node` user and exposes a health check on `/healthz`. 
 ```yaml
 services:
   einring:
-    image: ghcr.io/manfredwisniewski/einring:v1.0.0   # or sha-<commit>
+    image: ghcr.io/wisniewski-it/einring:v1.0.0   # or sha-<commit>
     ports:
       - "3000:3000"
     env_file: .env
@@ -313,11 +313,11 @@ Standalone (Authentik) flows default to the same claim step; `CLAIM_CODE_REQUIRE
 Push to `main` (or tag `v*`) — CI publishes a new image. Then on the host:
 
 ```bash
-docker pull ghcr.io/manfredwisniewski/einring:sha-<new-commit>
+docker pull ghcr.io/wisniewski-it/einring:sha-<new-commit>
 docker stop einring && docker rm einring
 docker run -d --name einring -p 3000:3000 --env-file .env \
   -v einring-data:/data --restart unless-stopped \
-  ghcr.io/manfredwisniewski/einring:sha-<new-commit>
+  ghcr.io/wisniewski-it/einring:sha-<new-commit>
 ```
 
 With compose it's `docker compose pull && docker compose up -d` after bumping the tag. SQLite schema changes are created/migrated idempotently at startup; the volume survives rebuilds.

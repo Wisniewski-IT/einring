@@ -32,13 +32,38 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: wip
-          submodules: true
+          submodules: false
           sparse-checkout: |
             +team/+tasks
             +wit/agents/skills
             scripts
             .agents/skills
             skills-lock.json
+      - name: Initialize +wit submodule
+        env:
+          GITLAB_WIT_TOKEN: ${{ secrets.GITLAB_WIT_TOKEN }}
+          GITLAB_WIT_USERNAME: ${{ secrets.GITLAB_WIT_USERNAME }}
+        run: |
+          test -n "$GITLAB_WIT_TOKEN" || { echo "::error::GITLAB_WIT_TOKEN secret missing"; exit 1; }
+          askpass="$RUNNER_TEMP/git-w1t-askpass.sh"
+          printf '%s\n' \
+            '#!/bin/sh' \
+            'case "$1" in' \
+            '  *Username*|*username*) printf "%s\n" "$GITLAB_WIT_USERNAME" ;;' \
+            '  *Password*|*password*) printf "%s\n" "$GITLAB_WIT_TOKEN" ;;' \
+            '  *) exit 1 ;;' \
+            'esac' \
+            > "$askpass"
+          chmod 700 "$askpass"
+          token=$(printf '%s' "$GITLAB_WIT_TOKEN" | tr -d '\r\n')
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0='url.https://git.w1t.org/.insteadOf' \
+          GIT_CONFIG_VALUE_0='ssh://git@git.w1t.org:2222/' \
+          GITLAB_WIT_USERNAME="${GITLAB_WIT_USERNAME:-oauth2}" \
+          GITLAB_WIT_TOKEN="$token" \
+          GIT_ASKPASS="$askpass" \
+          GIT_TERMINAL_PROMPT=0 \
+            git submodule update --init +wit
       - name: Checkout trusted scripts from main
         uses: actions/checkout@v4
         with:
