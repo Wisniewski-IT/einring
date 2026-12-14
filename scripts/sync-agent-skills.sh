@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# Deterministically sync +wit/agents/skills/<domain>/<skill>/ into
-# .agents/skills/<skill>/ and maintain skills-lock.json.
-# Usage: sync-agent-skills.sh [sync|--check]
+# Deterministically sync +wit/agents/skills/<domain>/<skill>/ (or ../+wit
+# in submodule-only consumers) into .agents/skills/<skill>/ and maintain skills-lock.json.
+# Requires Python 3.
+# Usage: sync-agent-skills.sh [sync|--check|--check-lock]
 set -euo pipefail
 mode="${1:-sync}"
-case "$mode" in sync|--check|check) ;; *) echo "usage: $0 [sync|--check]" >&2; exit 2;; esac
+case "$mode" in sync|--check|check|--check-lock) ;; *) echo "usage: $0 [sync|--check|--check-lock]" >&2; exit 2;; esac
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"; cd "$root"
 src="+wit/agents/skills"; dst=".agents/skills"; lock="skills-lock.json"; cfg="skills-domains.json"
+if [ ! -d "$src" ] && [ -d "../+wit/agents/skills" ]; then src="../+wit/agents/skills"; fi
 if [ ! -d "$src" ]; then
   if [ "$mode" = "sync" ]; then echo "no $src - nothing to do"; exit 0; fi
   echo "no skills found" >&2; exit 1
@@ -46,7 +48,7 @@ while IFS= read -r d; do
   if [ "${#include[@]}" -gt 0 ] && ! in_list "$dom" "${include[@]}"; then continue; fi
   if [ "${#exclude[@]}" -gt 0 ] && in_list "$dom" "${exclude[@]}"; then continue; fi
   skills+=("$d")
-done < <(find "$src" -mindepth 2 -maxdepth 2 -type d | sort)
+done < <(find "$src" -mindepth 2 -maxdepth 2 -type d | LC_ALL=C sort)
 
 if [ -f "$cfg" ] && [ "${#include[@]}" -gt 0 ]; then
   for inc in "${include[@]}"; do
@@ -54,14 +56,12 @@ if [ -f "$cfg" ] && [ "${#include[@]}" -gt 0 ]; then
   done
 fi
 
-hash_dir() { (cd "$1" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | awk '{print $1}'); }
-
 if [ "${#skills[@]}" -eq 0 ]; then
   if [ -f "$cfg" ]; then
     echo "error: $cfg selected no skills — check include/exclude against $src" >&2; exit 1
   fi
   [ "$mode" = "sync" ] && { rm -rf "$dst"; printf '{\n  "version": 1,\n  "source": "%s",\n  "skills": {}\n}\n' "$src" > "$lock"; echo "no skills"; exit 0; }
-  echo "no skills found" >&2; exit 1
+  [ "$mode" = "--check-lock" ] || { echo "no skills found" >&2; exit 1; }
 fi
 
 names=()
@@ -77,15 +77,66 @@ check_one() {
 }
 
 lock_json() {
-  printf '{\n  "version": 1,\n  "source": "%s",\n  "skills": {\n' "$src"
-  first=1
-  for d in "${skills[@]}"; do
-    n="$(basename "$d")"; h="$(hash_dir "$d")"
-    [ "$first" -eq 0 ] && printf ',\n'; first=0
-    printf '    "%s": "%s"' "$n" "$h"
-  done
-  printf '\n  }\n}\n'
+  local python
+  if command -v python3 >/dev/null 2>&1; then python=python3
+  elif command -v python >/dev/null 2>&1; then python=python
+  else echo 'error: Python 3 is required to compute the skills lock' >&2; return 1
+  fi
+  "$python" - "$src" "${skills[@]}" <<'PY'
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+
+
+# Emulate GNU sha256sum text-mode checksum framing (hash, two spaces, ./name)
+# so the digest matches `find | sha256sum -t | sha256sum -t` for LF assets,
+# while normalizing CRLF to LF in valid UTF-8 text files first.
+def skill_hash(root):
+    h = hashlib.sha256()
+    files = sorted(
+        (p.relative_to(root).as_posix(), p)
+        for p in root.rglob('*') if not p.is_symlink() and p.is_file()
+    )
+    for relative, path in files:
+        data = path.read_bytes()
+        if b'\0' not in data and b'\r\n' in data:
+            try:
+                data.decode('utf-8')
+            except UnicodeDecodeError:
+                pass
+            else:
+                data = data.replace(b'\r\n', b'\n')
+        name = os.fsencode('./' + relative)
+        prefix = b''
+        if any(c in name for c in (b'\\', b'\n', b'\r')):
+            prefix = b'\\'
+            name = name.replace(b'\\', b'\\\\').replace(b'\n', b'\\n').replace(b'\r', b'\\r')
+        h.update(prefix + hashlib.sha256(data).hexdigest().encode('ascii') + b'  ' + name + b'\n')
+    return h.hexdigest()
+
+
+source, *directories = sys.argv[1:]
+lock = {'version': 1, 'source': source,
+        'skills': {path.name: skill_hash(path) for path in map(Path, directories)}}
+sys.stdout.buffer.write((json.dumps(lock, indent=2, ensure_ascii=False) + '\n').encode('utf-8'))
+PY
 }
+
+check_lock() {
+  local actual expected
+  [ -f "$lock" ] || { echo "missing: $lock"; return 1; }
+  expected=$(lock_json) || return 1
+  actual=$(tr -d '\r' < "$lock") || return 1
+  [ "$expected" = "$actual" ] || { echo "drift: $lock"; return 1; }
+}
+
+if [ "$mode" = '--check-lock' ]; then
+  check_lock
+  echo 'skills lock in sync'
+  exit 0
+fi
 
 if [ "$mode" = "--check" ] || [ "$mode" = "check" ]; then
   fail=0
@@ -95,13 +146,13 @@ if [ "$mode" = "--check" ] || [ "$mode" = "check" ]; then
       n=$(basename "$extra"); printf '%s\n' "${names[@]}" | grep -qx "$n" || { echo "stale: $extra"; fail=1; }
     done < <(find "$dst" -mindepth 1 -maxdepth 1 -type d | sort)
   fi
-  if [ ! -f "$lock" ]; then echo "missing: $lock"; fail=1
-  elif [ "$(lock_json)" != "$(cat "$lock")" ]; then echo "drift: $lock"; fail=1; fi
+  check_lock || fail=1
   [ "$fail" -eq 0 ] && echo "skills in sync" || exit 1
   exit 0
 fi
 
+expected=$(lock_json)
 rm -rf "$dst"; mkdir -p "$dst"
 for d in "${skills[@]}"; do cp -a "$d" "$dst/$(basename "$d")"; done
-lock_json > "$lock"
+printf '%s\n' "$expected" > "$lock"
 echo "synced ${#skills[@]} skills"

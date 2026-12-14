@@ -16,9 +16,22 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Configure GitLab credentials for +wit submodule
+        env:
+          GITLAB_WIT_TOKEN: ${{ secrets.GITLAB_WIT_TOKEN }}
+        run: |
+          git config --global url."https://git.w1t.org/".insteadOf "ssh://git@git.w1t.org:2222/"
+          if [ -z "$GITLAB_WIT_TOKEN" ]; then
+            echo "::warning::GITLAB_WIT_TOKEN secret not set - +wit submodule clone may fail"
+          else
+            auth=$(printf '%s' "$GITLAB_WIT_TOKEN" | base64 -w0)
+            git config --global http.https://git.w1t.org/.extraheader "AUTHORIZATION: basic $auth"
+          fi
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          submodules: true
+          submodules: false
+      - name: Fetch +wit submodule
+        run: git submodule update --init +wit
       - name: Check repository structure
-        run: python3 scripts/check-repo-structure.py . --remote --skills-check
+        run: python3 scripts/check-repo-structure.py . --remote --skills-lock-check
