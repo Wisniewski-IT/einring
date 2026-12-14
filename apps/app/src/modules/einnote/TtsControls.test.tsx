@@ -106,9 +106,9 @@ vi.stubGlobal("URL", {
 });
 
 const VOICES = [
-  { id: "de-thorsten-low", language: "de", label: "Thorsten", quality: "low" },
+  { id: "de-pavoque-low", language: "de", label: "Pavoque", quality: "low" },
   { id: "de-ramona-low", language: "de", label: "Ramona", quality: "low" },
-  { id: "en-amy-low", language: "en", label: "Amy", quality: "low" },
+  { id: "en-ryan-low", language: "en", label: "Ryan", quality: "low" },
 ];
 
 function note(content: string, extra: Partial<EinnoteNote> = {}): EinnoteNote {
@@ -155,7 +155,7 @@ describe("detectNoteLanguage", () => {
 describe("resolveVoice", () => {
   it("prefers the user's per-language choice, then falls back to the first voice", () => {
     expect(resolveVoice(VOICES, { de: "de-ramona-low" }, "de")?.id).toBe("de-ramona-low");
-    expect(resolveVoice(VOICES, {}, "de")?.id).toBe("de-thorsten-low");
+    expect(resolveVoice(VOICES, {}, "de")?.id).toBe("de-pavoque-low");
     expect(resolveVoice(VOICES, {}, "fr")).toBeUndefined();
     expect(resolveVoice(VOICES, {}, undefined)).toBeUndefined();
   });
@@ -166,7 +166,7 @@ describe("TtsControls", () => {
     render(<TtsControls note={note(GERMAN)} />);
     fireEvent.click(screen.getByRole("button", { name: /read note aloud/i }));
     await waitFor(() => expect(mocks.fetchAudio).toHaveBeenCalled());
-    expect(mocks.fetchAudio.mock.calls[0]?.[1]).toBe("de-thorsten-low");
+    expect(mocks.fetchAudio.mock.calls[0]?.[1]).toBe("de-pavoque-low");
     expect(mocks.fetchAudio.mock.calls[0]?.[0]).toContain("deutscher");
   });
 
@@ -187,7 +187,7 @@ describe("TtsControls", () => {
     render(<TtsControls note={note(GERMAN, { ttsLanguage: "en" })} />);
     fireEvent.click(screen.getByRole("button", { name: /read note aloud/i }));
     await waitFor(() => expect(mocks.fetchAudio).toHaveBeenCalled());
-    expect(mocks.fetchAudio.mock.calls[0]?.[1]).toBe("en-amy-low");
+    expect(mocks.fetchAudio.mock.calls[0]?.[1]).toBe("en-ryan-low");
   });
 
   it("offers per-passage playback of single blocks (SC-002)", async () => {

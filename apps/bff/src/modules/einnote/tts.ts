@@ -70,13 +70,13 @@ function hfVoice(
  * (research.md — pins verified 2026-12-12). */
 export const DEFAULT_TTS_VOICES: TtsVoiceConfig[] = [
   hfVoice(
-    "de-thorsten-low",
+    "de-pavoque-low",
     "de",
-    "Thorsten",
+    "Pavoque",
     "low",
-    "de/de_DE/thorsten/low/de_DE-thorsten-low.onnx",
-    "9ac27fad17cec5c1a791161976a64f026f16fc058b400b1fea62565b8b2cf375",
-    "df38e892ed949f62d0c40978bc666de0b341c5f7921840ae7c72f4df8e8ffa05",
+    "de/de_DE/pavoque/low/de_DE-pavoque-low.onnx",
+    "96cd41fe2303dfe4745422a2580658bdbc5f935b7ee67640a94da7435a502a26",
+    "07d43d8946e869209a12d9b4fd780e3f277fe9afb305c21491a68bd97e01b74f",
   ),
   hfVoice(
     "de-ramona-low",
@@ -88,6 +88,15 @@ export const DEFAULT_TTS_VOICES: TtsVoiceConfig[] = [
     "64906ab7a050ac685fa3dcea044baa798f67ed77be164f9c668a69298c6487d2",
   ),
   hfVoice(
+    "en-ryan-low",
+    "en",
+    "Ryan",
+    "low",
+    "en/en_US/ryan/low/en_US-ryan-low.onnx",
+    "8d21a085cc4c0010f1f3e91d5008c8691277ccfa744eb0d747becd33a3444baf",
+    "b27147e56b0525962609f82f58171f4618cbf17c6fb043d7d724ff28cc4aed60",
+  ),
+  hfVoice(
     "en-lessac-low",
     "en",
     "Lessac",
@@ -95,15 +104,6 @@ export const DEFAULT_TTS_VOICES: TtsVoiceConfig[] = [
     "en/en_US/lessac/low/en_US-lessac-low.onnx",
     "f7d01dde371555732c4c314111ac79672b1a5ce2fc19266ab42178fd8df7f375",
     "45754dfdebb3b8661c3fc564713772deec6e064feeb5b4e9594857dc7305193a",
-  ),
-  hfVoice(
-    "en-amy-low",
-    "en",
-    "Amy",
-    "low",
-    "en/en_US/amy/low/en_US-amy-low.onnx",
-    "a5a91abb7de0f104358a25aded480ddacf1ff0762886325886ec406a2e86aab3",
-    "2250a9a605b8dc35a116717fadc5056695dd809e34a15d02f72a0f52d53d3ebb",
   ),
   hfVoice(
     "fr-siwis-low",

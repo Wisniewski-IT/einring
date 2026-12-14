@@ -519,3 +519,10 @@
 - When `requiredServices` includes `nextcloud` and the connection is not `connected`, the authenticated shell shows a localized reconnect prompt with the connect card even if all Nextcloud-backed modules are hidden; pages already inside the Nextcloud gate keep their existing prompt instead of duplicating it.
 - A successful connect invalidates the module registry plus Nextcloud-backed module data, allowing previously hidden modules to reappear without manual disconnect/reload; disconnect invalidates the registry as well.
 - The prompt and its strings exist in DE + EN + RU + FR; styling uses token-backed classes only.
+
+### A62 Secret scanning
+
+- `bash scripts/scan-secrets.sh history` scans the full git history with the pinned, checksum-verified Betterleaks release and exits nonzero on any unignored finding.
+- The WIT pre-commit hook scans the staged diff; `bash scripts/install-hooks.sh` installs it without overwriting a non-WIT-managed hook.
+- The GitHub `secret-scan` workflow runs the full-history scan on every push.
+- `.betterleaksignore` contains only reviewed commit-specific fingerprints for intentional local/test findings; raw scan reports are not committed.

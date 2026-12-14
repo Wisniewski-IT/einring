@@ -10,4 +10,5 @@ if [ -d +wit ]; then
   git -C +wit pull --ff-only --autostash
 fi
 [ -f scripts/sync-agent-skills.sh ] && bash scripts/sync-agent-skills.sh sync
+[ -f scripts/install-hooks.sh ] && bash scripts/install-hooks.sh
 exit 0

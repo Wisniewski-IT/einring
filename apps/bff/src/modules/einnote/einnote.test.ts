@@ -510,10 +510,10 @@ describe("einnote TTS API", () => {
     const unknown = await post({ text: "hello", voice: "no-such-voice" });
     expect(unknown.statusCode).toBe(404);
     expect(unknown.json().error).toBe("unknown_voice");
-    const empty = await post({ text: "   ", voice: "en-amy-low" });
+    const empty = await post({ text: "   ", voice: "en-ryan-low" });
     expect(empty.statusCode).toBe(422);
     expect(empty.json().error).toBe("empty");
-    const long = await post({ text: "x".repeat(2001), voice: "en-amy-low" });
+    const long = await post({ text: "x".repeat(2001), voice: "en-ryan-low" });
     expect(long.statusCode).toBe(422);
     expect(long.json().error).toBe("too_long");
   });
@@ -521,13 +521,13 @@ describe("einnote TTS API", () => {
   it("serves cached audio without generation (FR-010)", async () => {
     const config = tempConfig();
     const cacheDir = join(config.DATA_DIR, "einnote", "tts", "cache");
-    ttsCacheSeed(cacheDir, "en-amy-low", "cached sentence", Buffer.from("cached-audio"));
+    ttsCacheSeed(cacheDir, "en-ryan-low", "cached sentence", Buffer.from("cached-audio"));
     const { app, auth } = await testApp({ config });
     const res = await app.inject({
       method: "POST",
       url: "/api/einnote/tts/synthesize",
       headers: jsonHeaders(auth),
-      payload: { text: "cached sentence", voice: "en-amy-low" },
+      payload: { text: "cached sentence", voice: "en-ryan-low" },
     });
     expect(res.statusCode).toBe(200);
     expect(res.headers["content-type"]).toContain("audio/ogg");
@@ -572,10 +572,10 @@ describe("einnote TTS API", () => {
       method: "PUT",
       url: "/api/einnote/tts/preferences",
       headers: jsonHeaders(auth),
-      payload: { voices: { de: "de-ramona-low", en: "en-amy-low" } },
+      payload: { voices: { de: "de-ramona-low", en: "en-ryan-low" } },
     });
     expect(put.statusCode).toBe(200);
-    expect((await get()).json().voices).toEqual({ de: "de-ramona-low", en: "en-amy-low" });
+    expect((await get()).json().voices).toEqual({ de: "de-ramona-low", en: "en-ryan-low" });
     expect((await get(other)).json().voices).toEqual({});
     const badVoice = await app.inject({
       method: "PUT",

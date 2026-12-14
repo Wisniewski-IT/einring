@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# wit-secret-scan-hook
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+if [ ! -f "$root/scripts/scan-secrets.sh" ]; then
+  echo 'error: scripts/scan-secrets.sh is missing' >&2
+  exit 1
+fi
+exec bash "$root/scripts/scan-secrets.sh" staged

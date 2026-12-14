@@ -49,3 +49,8 @@ sync:
 
 android-open:
 	pnpm --filter @einring/app android:open
+
+# Install the versioned pre-commit secret-scan hook into .git/hooks.
+.PHONY: hooks
+hooks:
+	bash ./scripts/install-hooks.sh

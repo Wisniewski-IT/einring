@@ -37,9 +37,9 @@ const fakeTranscode = async (wav: Buffer) => ({ audio: wav, contentType: "audio/
 
 describe("ttsCacheKey", () => {
   it("is stable per voice+text and distinct across voices and texts", () => {
-    expect(ttsCacheKey("en-amy-low", "hello")).toBe(ttsCacheKey("en-amy-low", "hello"));
-    expect(ttsCacheKey("en-amy-low", "hello")).not.toBe(ttsCacheKey("en-lessac-low", "hello"));
-    expect(ttsCacheKey("en-amy-low", "hello")).not.toBe(ttsCacheKey("en-amy-low", "hello!"));
+    expect(ttsCacheKey("en-ryan-low", "hello")).toBe(ttsCacheKey("en-ryan-low", "hello"));
+    expect(ttsCacheKey("en-ryan-low", "hello")).not.toBe(ttsCacheKey("en-lessac-low", "hello"));
+    expect(ttsCacheKey("en-ryan-low", "hello")).not.toBe(ttsCacheKey("en-ryan-low", "hello!"));
   });
 });
 
@@ -47,10 +47,10 @@ describe("TtsService", () => {
   it("generates once and serves repeats from cache without regenerating (FR-010)", async () => {
     const provider = fakeTtsProvider();
     const svc = new TtsService(settings(), provider, cacheDir(), fakeTranscode);
-    const first = await svc.synthesize("hello there", "en-amy-low");
+    const first = await svc.synthesize("hello there", "en-ryan-low");
     expect(first.cached).toBe(false);
     expect(first.contentType).toBe("audio/ogg");
-    const second = await svc.synthesize("hello there", "en-amy-low");
+    const second = await svc.synthesize("hello there", "en-ryan-low");
     expect(second.cached).toBe(true);
     expect(provider.calls).toHaveLength(1);
   });
@@ -58,8 +58,8 @@ describe("TtsService", () => {
   it("regenerates for edited text — cache keys bind exact content (FR-010)", async () => {
     const provider = fakeTtsProvider();
     const svc = new TtsService(settings(), provider, cacheDir(), fakeTranscode);
-    await svc.synthesize("version one", "en-amy-low");
-    await svc.synthesize("version two", "en-amy-low");
+    await svc.synthesize("version one", "en-ryan-low");
+    await svc.synthesize("version two", "en-ryan-low");
     expect(provider.calls).toHaveLength(2);
   });
 
@@ -68,11 +68,11 @@ describe("TtsService", () => {
     await expect(svc.synthesize("text", "no-such-voice")).rejects.toMatchObject({
       code: "unknown_voice",
     });
-    await expect(svc.synthesize("   ", "en-amy-low")).rejects.toMatchObject({ code: "empty" });
-    await expect(svc.synthesize("x".repeat(101), "en-amy-low")).rejects.toMatchObject({
+    await expect(svc.synthesize("   ", "en-ryan-low")).rejects.toMatchObject({ code: "empty" });
+    await expect(svc.synthesize("x".repeat(101), "en-ryan-low")).rejects.toMatchObject({
       code: "too_long",
     });
-    await svc.synthesize("x".repeat(100), "en-amy-low");
+    await svc.synthesize("x".repeat(100), "en-ryan-low");
   });
 
   it("serializes generation at concurrency 1 and rejects beyond the queue bound (NFR-001)", async () => {
@@ -90,9 +90,9 @@ describe("TtsService", () => {
       },
     };
     const svc = new TtsService(settings({ queue: 1 }), provider, cacheDir(), fakeTranscode);
-    const p1 = svc.synthesize("one", "en-amy-low");
-    const p2 = svc.synthesize("two", "en-amy-low");
-    await expect(svc.synthesize("three", "en-amy-low")).rejects.toMatchObject({
+    const p1 = svc.synthesize("one", "en-ryan-low");
+    const p2 = svc.synthesize("two", "en-ryan-low");
+    await expect(svc.synthesize("three", "en-ryan-low")).rejects.toMatchObject({
       code: "queue_full",
     });
     release?.();
@@ -108,12 +108,12 @@ describe("TtsService", () => {
     const provider = fakeTtsProvider(big);
     const bigSvc = new TtsService(settings(), provider, dir, fakeTranscode);
     for (const text of ["aaaa", "bbbb", "cccc", "dddd"]) {
-      await bigSvc.synthesize(text, "en-amy-low");
+      await bigSvc.synthesize(text, "en-ryan-low");
     }
     const total = ttsCacheSize(dir);
     expect(total).toBeLessThanOrEqual(16 * 1024 * 1024);
     // newest artifact survives eviction
-    expect(existsSync(join(dir, `${ttsCacheKey("en-amy-low", "dddd")}.ogg`))).toBe(true);
+    expect(existsSync(join(dir, `${ttsCacheKey("en-ryan-low", "dddd")}.ogg`))).toBe(true);
   });
 
   it("propagates provider failure as a bounded error (NFR-007)", async () => {
@@ -123,7 +123,7 @@ describe("TtsService", () => {
       },
     };
     const svc = new TtsService(settings(), failing, cacheDir(), fakeTranscode);
-    await expect(svc.synthesize("hello", "en-amy-low")).rejects.toMatchObject({
+    await expect(svc.synthesize("hello", "en-ryan-low")).rejects.toMatchObject({
       code: "unavailable",
     });
   });
@@ -162,7 +162,7 @@ function fakeSpawn(exitCode: number, writes: Record<string, string> = {}) {
 
 describe("PiperTtsProvider", () => {
   // Clone + re-pin: tests write fake artifacts, so the pins must match the fakes.
-  const baseVoice = DEFAULT_TTS_VOICES.find((v) => v.id === "de-thorsten-low");
+  const baseVoice = DEFAULT_TTS_VOICES.find((v) => v.id === "de-pavoque-low");
   if (!baseVoice) throw new Error("default catalog changed");
   const voice: TtsVoiceConfig = { ...baseVoice };
 
@@ -178,7 +178,7 @@ describe("PiperTtsProvider", () => {
     expect(cmd).toBe("python3");
     expect(args.slice(0, 2)).toEqual(["-m", "piper_tts"]);
     expect(args).toContain("--data-dir");
-    expect(args).toContain("de_DE-thorsten-low");
+    expect(args).toContain("de_DE-pavoque-low");
     expect(args[args.length - 1]).toBe("Guten Tag");
     expect(args[args.length - 2]).toBe("--");
   });
@@ -209,7 +209,7 @@ describe("PiperTtsProvider", () => {
     });
     expect(downloads.length).toBeGreaterThan(0);
     // no partial artifacts left behind
-    expect(existsSync(join(voicesDir, "de_DE-thorsten-low.onnx"))).toBe(false);
+    expect(existsSync(join(voicesDir, "de_DE-pavoque-low.onnx"))).toBe(false);
   });
 
   it("maps non-zero piper exits and spawn errors to bounded errors", async () => {
@@ -279,10 +279,10 @@ function ffmpegSpawn(exitCode: number) {
 describe("ttsCacheSeed test hook", () => {
   it("seeds artifacts readable through the service cache", async () => {
     const dir = cacheDir();
-    ttsCacheSeed(dir, "en-amy-low", "seeded text", Buffer.from("seeded"));
+    ttsCacheSeed(dir, "en-ryan-low", "seeded text", Buffer.from("seeded"));
     const provider = fakeTtsProvider();
     const svc = new TtsService(settings(), provider, dir, fakeTranscode);
-    const result = await svc.synthesize("seeded text", "en-amy-low");
+    const result = await svc.synthesize("seeded text", "en-ryan-low");
     expect(result.cached).toBe(true);
     expect(result.audio.toString()).toBe("seeded");
     expect(provider.calls).toHaveLength(0);
