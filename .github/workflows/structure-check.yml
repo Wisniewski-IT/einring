@@ -16,23 +16,34 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - name: Configure GitLab credentials for +wit submodule
-        env:
-          GITLAB_WIT_TOKEN: ${{ secrets.GITLAB_WIT_TOKEN }}
-        run: |
-          test -n "$GITLAB_WIT_TOKEN" || { echo "::error::GITLAB_WIT_TOKEN secret missing — use username:token with read_repository on wit/wit-common"; exit 1; }
-          case "$GITLAB_WIT_TOKEN" in
-            *:*) auth_pair="$GITLAB_WIT_TOKEN" ;;
-            *) auth_pair="oauth2:$GITLAB_WIT_TOKEN" ;;
-          esac
-          git config --global url."https://git.w1t.org/".insteadOf "ssh://git@git.w1t.org:2222/"
-          auth=$(printf '%s' "$auth_pair" | base64 -w0)
-          git config --global http.https://git.w1t.org/.extraheader "AUTHORIZATION: basic $auth"
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           submodules: false
-      - name: Fetch +wit submodule
-        run: git submodule update --init +wit
+      - name: Initialize +wit submodule
+        env:
+          GITLAB_WIT_TOKEN: ${{ secrets.GITLAB_WIT_TOKEN }}
+          GITLAB_WIT_USERNAME: ${{ secrets.GITLAB_WIT_USERNAME }}
+        run: |
+          test -n "$GITLAB_WIT_TOKEN" || { echo "::error::GITLAB_WIT_TOKEN secret missing"; exit 1; }
+          askpass="$RUNNER_TEMP/git-w1t-askpass.sh"
+          printf '%s\n' \
+            '#!/bin/sh' \
+            'case "$1" in' \
+            '  *Username*|*username*) printf "%s\n" "$GITLAB_WIT_USERNAME" ;;' \
+            '  *Password*|*password*) printf "%s\n" "$GITLAB_WIT_TOKEN" ;;' \
+            '  *) exit 1 ;;' \
+            'esac' \
+            > "$askpass"
+          chmod 700 "$askpass"
+          token=$(printf '%s' "$GITLAB_WIT_TOKEN" | tr -d '\r\n')
+          GIT_CONFIG_COUNT=1 \
+          GIT_CONFIG_KEY_0='url.https://git.w1t.org/.insteadOf' \
+          GIT_CONFIG_VALUE_0='ssh://git@git.w1t.org:2222/' \
+          GITLAB_WIT_USERNAME="${GITLAB_WIT_USERNAME:-oauth2}" \
+          GITLAB_WIT_TOKEN="$token" \
+          GIT_ASKPASS="$askpass" \
+          GIT_TERMINAL_PROMPT=0 \
+            git submodule update --init +wit
       - name: Check repository structure
         run: python3 scripts/check-repo-structure.py . --remote --skills-lock-check
