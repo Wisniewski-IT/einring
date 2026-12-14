@@ -239,6 +239,10 @@ a {
   gap: var(--space-4);
 }
 
+.nextcloud-reconnect {
+  margin-bottom: var(--space-4);
+}
+
 .row {
   display: flex;
   align-items: center;

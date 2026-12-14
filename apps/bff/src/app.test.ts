@@ -280,6 +280,47 @@ describe("nextcloud login flow", () => {
     expect(store.getCredential(TEST_USER.sub)).toBeUndefined();
   });
 
+  it("reports disconnected when a stored app password is rejected upstream", async () => {
+    const { app, auth, store, secrets } = await testApp({
+      fetchImpl: fakeFetch((url) => {
+        if (url === "https://cloud.test/ocs/v2.php/cloud/user") {
+          return json({ error: "unauthorized" }, 401);
+        }
+        return json({ error: `unexpected ${url}` }, 500);
+      }),
+    });
+    connect(store, secrets);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/nextcloud/connection",
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ status: "disconnected" });
+    expect(store.getCredential(TEST_USER.sub)).toBeDefined();
+  });
+
+  it("does not report connected when validation fails transiently", async () => {
+    const { app, auth, store, secrets } = await testApp({
+      fetchImpl: fakeFetch((url) => {
+        if (url === "https://cloud.test/ocs/v2.php/cloud/user") {
+          return json({ error: "upstream broken" }, 500);
+        }
+        return json({ error: `unexpected ${url}` }, 500);
+      }),
+    });
+    connect(store, secrets);
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/nextcloud/connection",
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(502);
+    expect(res.json().error).toBe("nextcloud");
+  });
+
   it("poll without a pending flow answers 409", async () => {
     const { app, auth } = await testApp();
     const res = await app.inject({
@@ -5049,6 +5090,7 @@ describe("module framework", () => {
         { id: "einpill", version: "0.6.0", requires: [] },
         { id: "einnote", version: "0.2.0", requires: ["github"] },
       ],
+      requiredServices: ["github", "nextcloud"],
     });
   });
 
@@ -5058,7 +5100,7 @@ describe("module framework", () => {
       (await app.inject({ method: "GET", url: "/api/tables", headers: auth })).statusCode,
     ).toBe(404);
     const mods = await app.inject({ method: "GET", url: "/api/modules", headers: auth });
-    expect(mods.json()).toEqual({ modules: [], enabled: [] });
+    expect(mods.json()).toEqual({ modules: [], enabled: [], requiredServices: [] });
   });
 
   it("MODULE_<ID>_TITLE surfaces as title on /api/modules (D67)", async () => {
@@ -5082,6 +5124,23 @@ describe("module framework", () => {
     expect(mods.json()).toEqual({
       modules: [{ id: "aufmass", version: "0.3.8", requires: ["nextcloud"] }],
       enabled: ["aufmass", "pdf"],
+      requiredServices: ["nextcloud"],
+    });
+  });
+
+  it("keeps requiredServices when hasAccess hides the only consuming module", async () => {
+    const { app, auth } = await testApp({
+      config: loadConfig({
+        ...testEnv(),
+        MODULES: "aufmass",
+        MODULE_AUFMASS_APPLICATION_ID: "9",
+      }),
+    });
+    const mods = await app.inject({ method: "GET", url: "/api/modules", headers: auth });
+    expect(mods.json()).toEqual({
+      modules: [],
+      enabled: ["aufmass"],
+      requiredServices: ["nextcloud"],
     });
   });
 

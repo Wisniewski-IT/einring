@@ -511,3 +511,11 @@
 - Playback works in the Android WebView build with the same controls and voice output as the browser (SC-005; manual verification).
 - Edited note text produces new audio while unchanged playback reuses the cached artifact; concurrent generation is bounded by the configured semaphore and oversized or unspeakable input is rejected (SC-006).
 - A default deployment serves voices for de/en/fr/ru fully self-hosted; no note content leaves the einring infrastructure; voice assets are pinned and hash-verified (SC-007).
+
+### A61 Nextcloud reconnection for required modules
+
+- `GET /api/nextcloud/connection` validates the stored app password against Nextcloud (`getOwnUser`); upstream `401`/`403` means `disconnected` even while a stale sealed credential row still exists. Transient upstream failures surface as errors — they never report `connected` silently.
+- `GET /api/modules` carries `requiredServices`, the sorted union of service requirements over all deployment-enabled BFF modules before per-user `hasAccess` filtering, so required services remain visible to the shell even when every module using them is hidden.
+- When `requiredServices` includes `nextcloud` and the connection is not `connected`, the authenticated shell shows a localized reconnect prompt with the connect card even if all Nextcloud-backed modules are hidden; pages already inside the Nextcloud gate keep their existing prompt instead of duplicating it.
+- A successful connect invalidates the module registry plus Nextcloud-backed module data, allowing previously hidden modules to reappear without manual disconnect/reload; disconnect invalidates the registry as well.
+- The prompt and its strings exist in DE + EN + RU + FR; styling uses token-backed classes only.

@@ -201,11 +201,12 @@ export function useMe() {
   return useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>("/me") });
 }
 
-export function useNextcloudConnection() {
+export function useNextcloudConnection(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: keys.connection,
     queryFn: () => api.get<ConnectionStatus>("/nextcloud/connection"),
+    enabled,
   });
 }
 
@@ -223,8 +224,7 @@ export function usePollLoginFlow() {
     onSuccess: (data) => {
       if (data.status === "connected") {
         qc.setQueryData(keys.connection, data);
-        void qc.invalidateQueries({ queryKey: ["tables"] });
-        void qc.invalidateQueries({ queryKey: ["aufmass"] });
+        void qc.invalidateQueries();
       }
     },
   });
@@ -240,8 +240,7 @@ export function useClaimLoginFlow() {
     onSuccess: (data) => {
       if (data.status === "connected") {
         qc.setQueryData(keys.connection, data);
-        void qc.invalidateQueries({ queryKey: ["tables"] });
-        void qc.invalidateQueries({ queryKey: ["aufmass"] });
+        void qc.invalidateQueries();
       }
     },
   });
@@ -254,6 +253,7 @@ export function useDisconnectNextcloud() {
     mutationFn: () => api.delete<void>("/nextcloud/connection"),
     onSuccess: () => {
       qc.setQueryData(keys.connection, { status: "disconnected" } satisfies ConnectionStatus);
+      void qc.invalidateQueries({ queryKey: keys.modules });
       qc.removeQueries({ queryKey: ["tables"] });
       qc.removeQueries({ queryKey: ["aufmass"] });
     },

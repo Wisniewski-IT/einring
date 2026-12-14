@@ -48,6 +48,8 @@
   "nextcloud": {
     "title": "Nextcloud",
     "notConnected": "{{name}} n'est pas encore connecté à votre compte Nextcloud.",
+    "reconnectTitle": "Connexion Nextcloud requise",
+    "reconnectRequired": "Un ou plusieurs modules activés nécessitent Nextcloud. Reconnectez-vous pour les utiliser.",
     "connect": "Connecter Nextcloud",
     "waiting": "Terminez la connexion à Nextcloud dans la fenêtre du navigateur…",
     "openAgain": "Rouvrir la page de connexion",

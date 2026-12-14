@@ -83,6 +83,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const modules = resolveModules(deps.config).filter(
     ({ module }) => deps.config.MCP_ENABLED || module.id !== "einchat-mcp",
   );
+  const requiredServices = [
+    ...new Set(modules.flatMap(({ module }) => module.requires ?? [])),
+  ].sort();
   const app = Fastify({ logger: deps.logger ?? { level: deps.config.LOG_LEVEL } });
   const ctx: AppContext = {
     ...deps,
@@ -171,6 +174,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         // The raw MODULES set — the app filters frontend-only modules against it
         // (they never appear in `modules`). undefined = everything enabled.
         enabled: deps.config.modules,
+        requiredServices,
       }));
       registerNextcloudRoutes(api, ctx);
       for (const { module, config } of modules) {

@@ -102,6 +102,7 @@ export interface ModuleRegistry {
   modules: ModuleInfo[];
   /** The raw MODULES list; absent (undefined) means every module is enabled. */
   enabled?: string[];
+  requiredServices: string[];
 }
 
 export interface ServerHealth {

@@ -3,6 +3,7 @@ import type { FastifyBaseLogger, FastifyInstance, FastifyRequest } from "fastify
 import type { AppContext } from "../app.js";
 import { type AuthUser, hashToken } from "../auth.js";
 import type { NextcloudCredential } from "../db.js";
+import { NextcloudError } from "../nextcloud/client.js";
 import { makeRateLimiter } from "../rate-limit.js";
 
 export type ConnectionStatus =
@@ -66,6 +67,42 @@ async function resolveDisplayName(
   } catch {
     return null;
   }
+}
+
+async function validateCredential(
+  ctx: AppContext,
+  cred: NextcloudCredential,
+): Promise<{ valid: true; displayName: string | null } | { valid: false }> {
+  try {
+    const nc = ctx.nextcloud.withCredentials(
+      cred.loginName,
+      ctx.secrets.open(cred.appPasswordSealed),
+    );
+    const name = (await nc.getOwnUser()).ocs.data.displayname ?? null;
+    if (name && name !== cred.displayName) {
+      ctx.store.saveCredential({ ...cred, displayName: name });
+    }
+    return { valid: true, displayName: name ?? cred.displayName ?? null };
+  } catch (err) {
+    if (err instanceof NextcloudError && (err.status === 401 || err.status === 403)) {
+      return { valid: false };
+    }
+    throw err;
+  }
+}
+
+async function validatedConnectionStatus(
+  ctx: AppContext,
+  cred: NextcloudCredential,
+): Promise<ConnectionStatus> {
+  const validation = await validateCredential(ctx, cred);
+  if (!validation.valid) return { status: "disconnected" };
+  return {
+    status: "connected",
+    loginName: cred.loginName,
+    displayName: validation.displayName,
+    server: cred.server,
+  };
 }
 
 /** Best-effort upstream revocation of a stored app password. */
@@ -150,12 +187,7 @@ export function registerNextcloudPublicRoutes(api: FastifyInstance, ctx: AppCont
       if (user) {
         const cred = store.getCredential(user.sub);
         if (cred) {
-          return {
-            status: "connected",
-            loginName: cred.loginName,
-            displayName: await resolveDisplayName(ctx, cred),
-            server: cred.server,
-          };
+          return validatedConnectionStatus(ctx, cred);
         }
       }
       reply.code(409);
@@ -348,12 +380,7 @@ export function registerNextcloudRoutes(api: FastifyInstance, ctx: AppContext) {
   api.get("/nextcloud/connection", async (request): Promise<ConnectionStatus> => {
     const cred = store.getCredential(request.user.sub);
     if (!cred) return { status: "disconnected" };
-    return {
-      status: "connected",
-      loginName: cred.loginName,
-      displayName: await resolveDisplayName(ctx, cred),
-      server: cred.server,
-    };
+    return validatedConnectionStatus(ctx, cred);
   });
 
   api.delete("/nextcloud/connection", async (request, reply) => {

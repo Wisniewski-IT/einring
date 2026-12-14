@@ -18,6 +18,7 @@ import { isEmbedded } from "~/embedded";
 import { useInstanceName, useNav } from "~/instance";
 import { moduleTitle, resolveAppModules } from "~/modules";
 import { AppMenu } from "./AppMenu";
+import { NextcloudReconnectPrompt } from "./NextcloudReconnectPrompt";
 import { LanguageSelect, ThemeSelect } from "./Settings";
 
 export function Layout() {
@@ -31,19 +32,20 @@ export function Layout() {
   const ncSettings = useNextcloudSettings(!!user);
   // Per-user module activation (D47) hides them too.
   const prefs = useModulePrefs(!!user);
+  const modules = useMemo(() => resolveAppModules(registry.data), [registry.data]);
   const navModules = useMemo(() => {
     const hiddenByNc = new Set(
       (["tables", "wiki"] as const).filter((id) => ncSettings.data?.settings[id] === false),
     );
     const prefDisabled = new Set(prefs.data?.disabled ?? []);
-    return resolveAppModules(registry.data).filter(
+    return modules.filter(
       (m) =>
         m.nav != null &&
         m.routes.length > 0 &&
         !hiddenByNc.has(m.id as "tables" | "wiki") &&
         !prefDisabled.has(m.id),
     );
-  }, [registry.data, ncSettings.data?.settings, prefs.data?.disabled]);
+  }, [modules, ncSettings.data?.settings, prefs.data?.disabled]);
   // Global hub poll: the unread badge updates no matter which page is open.
   const einhubOn = registry.data?.modules.some((m) => m.id === "einhub") ?? false;
   const hub = useEinHubNotifications(!!user && einhubOn);
@@ -66,6 +68,19 @@ export function Layout() {
     m.routes.some(
       (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
     );
+  const currentModule = modules.find((m) => {
+    const settingsPath = `/${m.id}/settings`;
+    if (location.pathname === settingsPath || location.pathname.startsWith(`${settingsPath}/`)) {
+      return false;
+    }
+    return m.routes.some(
+      (r) => location.pathname === r.path || location.pathname.startsWith(`${r.path}/`),
+    );
+  });
+  const currentRequiresNextcloud =
+    registry.data?.modules
+      .find((m) => m.id === currentModule?.id)
+      ?.requires.includes("nextcloud") ?? false;
   const q = query.trim().toLowerCase();
   const visible = navModules.filter(
     (m) =>
@@ -160,6 +175,7 @@ export function Layout() {
         </nav>
       )}
       <main className="app-main">
+        {user && !currentRequiresNextcloud && <NextcloudReconnectPrompt />}
         <Outlet />
       </main>
     </div>
