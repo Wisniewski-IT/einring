@@ -29,6 +29,19 @@ jobs:
             fi
           done
 
+      - name: Configure GitLab credentials for +wit submodule
+        env:
+          GITLAB_WIT_TOKEN: ${{ secrets.GITLAB_WIT_TOKEN }}
+        run: |
+          test -n "$GITLAB_WIT_TOKEN" || { echo "::error::GITLAB_WIT_TOKEN secret missing — use username:token with read_repository on wit/wit-common"; exit 1; }
+          case "$GITLAB_WIT_TOKEN" in
+            *:*) auth_pair="$GITLAB_WIT_TOKEN" ;;
+            *) auth_pair="oauth2:$GITLAB_WIT_TOKEN" ;;
+          esac
+          git config --global url."https://git.w1t.org/".insteadOf "ssh://git@git.w1t.org:2222/"
+          auth=$(printf '%s' "$auth_pair" | base64 -w0)
+          git config --global http.https://git.w1t.org/.extraheader "AUTHORIZATION: basic $auth"
+
       - uses: actions/checkout@v4
         with:
           ref: wip
