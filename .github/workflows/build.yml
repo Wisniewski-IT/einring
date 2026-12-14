@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 env:
-  IMAGE_REPOSITORY: ghcr.io/manfredwisniewski/einring
+  IMAGE_REPOSITORY: ghcr.io/wisniewski-it/einring
 
 permissions:
   contents: read
