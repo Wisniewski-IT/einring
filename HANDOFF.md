@@ -17,8 +17,7 @@ Everything deferred or unverifiable from the `nightshift` run (see `REFACTOR_SUM
 | # | Finding | I | R | E | Verdict | Notes |
 |---|---|---|---|---|---|---|
 | D1 | `/school/contacts` endpoint + `SchoolContact` type have **no app consumer** | 3 | 2 | 4 | defer — decision needed | Unfinished feature or dead endpoint? If dead: remove route + handler + type. If in-flight: `MessagesView` compose probably wants a recipient picker. The type was fixed to `{sub, name, kind}` (was stale). |
-| D2 | Oversized modules | 5 | 4 | 8 | defer — needs a plan | `app.test.ts` (5184 lines, split per module), `api/hooks.ts` (~2500, split per domain: school/eindav/einmusic/…), `db.ts` (1790, extract per-module migrations), `AufmassPage.tsx` (1363). Test-split first is safest. |
-| D3 | ~30 internal-only BFF exports | 1 | 1 | 2 | not recommended | Cosmetic; many are exported "for shape". De-export where tests don't import them — or leave as documented surface. |
+| D2 | Oversized production modules | 5 | 4 | 8 | defer — needs a design decision | `app.test.ts` done (`1d3ad72`). Remaining: `api/hooks.ts` (~2500 — domain files can't import `useApi`/`keys` from the barrel or they cycle; extract `api/core.ts` primitives first, then decide barrel re-export vs direct-import migration), `db.ts` (~1700, per-module migration extraction), `AufmassPage.tsx` (1363). |
 | D4 | `EinDavPage` contact/calendar fetch duplication | 3 | 2 | 4 | not recommended | Shared param-object queries; dedup would obscure the two DAV dialects. |
 
 ## Residual risks / things a reviewer should look at first
@@ -33,4 +32,5 @@ Everything deferred or unverifiable from the `nightshift` run (see `REFACTOR_SUM
 - Should `/school/contacts` get its compose-UI consumer or be removed? (D1)
 - Is a shared `types.ts` extraction planned? The mirror-convention means unused wire types are kept — that's why `Me`/`SchoolMakeupRequest`/`SchoolContact` survived the dead-code pass.
 - `consumptionMilli` was deleted as dead — confirm no external tooling/scripts call it (it was `export`ed, though the BFF is only ever run as the server binary).
+- De-export pass (`4867e55`): if any external script/MCP surface imported BFF internals by path (unlikely — BFF is a server binary), those imports now fail; only `apps/app/src/api/types.ts` was kept fully exported as the deliberate wire-shape mirror.
 - Node runtime: repo pins `>=22.13 <23 || >=23.4 <25`; this machine runs 23.1.0 (unsupported middle band). Tests pass with the flag, but a supported runtime should re-verify.
