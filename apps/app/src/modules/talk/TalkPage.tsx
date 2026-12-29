@@ -4,13 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError } from "~/api/client";
 import {
-  useApi,
   useNextcloudConnection,
   useSendTalkImage,
   useSendTalkMessage,
   useTalkMessages,
   useTalkRooms,
 } from "~/api/hooks";
+import { useBlobUrl } from "~/api/objectUrl";
 import type { TalkFileParam, TalkMessage } from "~/api/types";
 import { NextcloudGate } from "~/components/NextcloudGate";
 
@@ -45,23 +45,7 @@ function fmtTime(ts?: number): string {
 
 /** Authenticated blob → object URL (D51; bearer token can't ride an <img src>). */
 function TalkImage({ path, name }: { path: string; name: string }) {
-  const api = useApi();
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let objectUrl: string | null = null;
-    setFailed(false);
-    void api
-      .blob(`/talk/file?path=${encodeURIComponent(path)}`)
-      .then((b) => {
-        objectUrl = URL.createObjectURL(b);
-        setUrl(objectUrl);
-      })
-      .catch(() => setFailed(true));
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, path]);
+  const { url, failed } = useBlobUrl(`/talk/file?path=${encodeURIComponent(path)}`);
   if (failed) return <span className="muted">{name}</span>;
   if (!url) return <span className="muted">{name} …</span>;
   return <img className="talk-image" src={url} alt={name} />;

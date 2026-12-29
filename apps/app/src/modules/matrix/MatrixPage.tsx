@@ -13,6 +13,7 @@ import {
   useSendMatrixFile,
   useSendMatrixMessage,
 } from "~/api/hooks";
+import { useBlobUrl } from "~/api/objectUrl";
 import type { MatrixMessage } from "~/api/types";
 import { ConnectorPage } from "~/components/ConnectorPage";
 
@@ -28,23 +29,7 @@ function fmtTime(ts?: number): string {
 
 /** Authenticated blob → object URL for mxc media (D52). */
 function MatrixImage({ mxc, name }: { mxc: string; name: string }) {
-  const api = useApi();
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let objectUrl: string | null = null;
-    setFailed(false);
-    void api
-      .blob(`/matrix/media?mxc=${encodeURIComponent(mxc)}`)
-      .then((b) => {
-        objectUrl = URL.createObjectURL(b);
-        setUrl(objectUrl);
-      })
-      .catch(() => setFailed(true));
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, mxc]);
+  const { url, failed } = useBlobUrl(`/matrix/media?mxc=${encodeURIComponent(mxc)}`);
   if (failed) return <span className="muted">{name}</span>;
   if (!url) return <span className="muted">{name} …</span>;
   return <img className="talk-image" src={url} alt={name} />;

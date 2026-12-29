@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,6 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useApi,
   useSchoolAssignHomework,
   useSchoolAssignments,
   useSchoolDeleteHomework,
@@ -22,6 +21,7 @@ import {
   useSchoolSaveHomework,
   useSchoolSubmitHomework,
 } from "~/api/hooks";
+import { useBlobUrl, useObjectUrl } from "~/api/objectUrl";
 import type { SchoolHomeworkAssignment, SchoolHomeworkSubmission } from "~/api/types";
 import { fmtDate } from "./shared";
 
@@ -86,21 +86,14 @@ function AssignmentDetail({ a, staff }: { a: SchoolHomeworkAssignment; staff: bo
   const [feedback, setFeedback] = useState(a.feedback ?? "");
 
   const hw = detail.data?.homework;
-  const sheetUrl = useMemo(
+  const sheetBlob = useMemo(
     () =>
       hw?.musicxml
-        ? URL.createObjectURL(
-            new Blob([hw.musicxml], { type: "application/vnd.recordare.musicxml+xml" }),
-          )
+        ? new Blob([hw.musicxml], { type: "application/vnd.recordare.musicxml+xml" })
         : null,
     [hw?.musicxml],
   );
-  useEffect(
-    () => () => {
-      if (sheetUrl) URL.revokeObjectURL(sheetUrl);
-    },
-    [sheetUrl],
-  );
+  const sheetUrl = useObjectUrl(sheetBlob);
   return (
     <div className="stack" style={{ gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
       {a.note && <p className="muted">{a.note}</p>}
@@ -187,22 +180,7 @@ function AssignmentDetail({ a, staff }: { a: SchoolHomeworkAssignment; staff: bo
 /** Authenticated media fetch → object URL, then an audio/video element (D57). */
 function SubmissionMedia({ s }: { s: SchoolHomeworkSubmission }) {
   const { t } = useTranslation();
-  const api = useApi();
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let objectUrl: string | null = null;
-    void api
-      .blob(`/school/homework/submissions/${s.id}/media`)
-      .then((b) => {
-        objectUrl = URL.createObjectURL(b);
-        setUrl(objectUrl);
-      })
-      .catch(() => setError(true));
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, s.id]);
+  const { url, failed: error } = useBlobUrl(`/school/homework/submissions/${s.id}/media`);
 
   if (error) return <span className="muted">{t("modules.school.homework.mediaError")}</span>;
   if (!url) return <span className="muted">{s.mediaName}</span>;

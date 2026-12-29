@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,6 +27,7 @@ import {
   useSavePlaylist,
   useUploadTrack,
 } from "~/api/hooks";
+import { useBlobUrl } from "~/api/objectUrl";
 import type { EinMusicPlaylistDetail, EinMusicTrack } from "~/api/types";
 
 /** A playable item — `path` is fetched through the BFF and played via object URL (D48). */
@@ -52,27 +53,8 @@ function Player({
   onNext: () => void;
 }) {
   const { t } = useTranslation();
-  const api = useApi();
   const item = queue[index];
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState(false);
-
-  useEffect(() => {
-    if (!item) return;
-    setUrl(null);
-    setError(false);
-    let objectUrl: string | null = null;
-    void api
-      .blob(item.path)
-      .then((b) => {
-        objectUrl = URL.createObjectURL(b);
-        setUrl(objectUrl);
-      })
-      .catch(() => setError(true));
-    return () => {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [api, item]);
+  const { url, failed: error } = useBlobUrl(item?.path ?? null);
 
   if (!item) return null;
 

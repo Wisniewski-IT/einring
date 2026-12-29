@@ -1,9 +1,10 @@
 import type { TFunction } from "i18next";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRecipe, useRecipeImage, useRecipes } from "~/api/hooks";
+import { useObjectUrl } from "~/api/objectUrl";
 import type { RecipeListItem } from "~/api/types";
 import { NextcloudGate } from "~/components/NextcloudGate";
 
@@ -21,13 +22,7 @@ function fmtDuration(iso: string | null, t: TFunction) {
 
 function RecipeImage({ id, name }: { id: string; name: string }) {
   const img = useRecipeImage(id, true);
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!img.data) return;
-    const u = URL.createObjectURL(img.data);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [img.data]);
+  const url = useObjectUrl(img.data);
   if (!url) return null;
   return <img className="recipes-image" src={url} alt={name} />;
 }
