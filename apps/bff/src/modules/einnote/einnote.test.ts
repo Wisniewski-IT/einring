@@ -4,12 +4,15 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadConfig } from "../../config.js";
 import { openStore } from "../../db.js";
 import { fakeFetch, json, TEST_USER, testApp, testEnv } from "../../test-utils.js";
 import { EinGit, runGit } from "./git.js";
 import { ttsCacheSeed } from "./tts.js";
+
+// Real git subprocesses exceed the 5s default under full-suite parallelism.
+vi.setConfig({ testTimeout: 30_000 });
 
 async function git(cwd: string, args: string[]) {
   return (await runGit(args, { cwd })).toString("utf8").trim();

@@ -4,11 +4,14 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { type EinnoteSourceRow, openStore, type Store } from "../../db.js";
 import { resolveConflict } from "./conflicts.js";
 import { EinGit, runGit } from "./git.js";
 import { enqueueKeyed, runSourceSync } from "./sync.js";
+
+// Real git subprocesses exceed the 5s default under full-suite parallelism.
+vi.setConfig({ testTimeout: 30_000 });
 
 async function git(cwd: string, args: string[], input?: string) {
   return (await runGit(args, { cwd, input })).toString("utf8").trim();
