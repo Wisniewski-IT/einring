@@ -1,0 +1,87 @@
+name: version-bump
+
+# Every push to main is a release: bump package.json/-lock per the
+# conventional-commit level since the last tag, rotate CHANGELOG.md,
+# tag vX.Y.Z and push. Release builds (docker image, artifacts) trigger
+# on the v* tag — see the project's build workflow.
+#
+# Inert in repositories without a package.json (knowledge/documentation
+# repos): the job detects the missing file and skips cleanly.
+#
+# Convention: +wit/development/conventions/git.md (conventional commits
+# map to the bump level), changelog format per
+# +wit/common/conventions/changelog.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Skip release commits and non-node repos
+        id: check
+        run: |
+          msg="$(git log -1 --pretty=%s)"
+          if [[ "$msg" == chore\(release\)* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          if [ ! -f package.json ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Determine bump level
+        id: level
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          last_tag=$(git describe --tags --abbrev=0 2>/dev/null || true)
+          if [ -n "$last_tag" ]; then
+            msgs=$(git log "${last_tag}..HEAD" --pretty=%s)
+          else
+            msgs=$(git log --pretty=%s)
+          fi
+          if echo "$msgs" | grep -qE 'BREAKING[ -]CHANGE|^[a-zA-Z]+(\([^)]*\))?!:'; then
+            echo "bump=major" >> "$GITHUB_OUTPUT"
+          elif echo "$msgs" | grep -qE '^feat(\([^)]*\))?:'; then
+            echo "bump=minor" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=patch" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.check.outputs.skip != 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Bump, rotate changelog, tag, push
+        if: steps.check.outputs.skip != 'true'
+        env:
+          BUMP: ${{ steps.level.outputs.bump }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          npm version "$BUMP" --no-git-tag-version
+          v="$(node -p "require('./package.json').version")"
+          # Move the accumulated Unreleased entries under the new version
+          # heading (convention: common/conventions/changelog.md). Accepts
+          # both heading forms: '## Unreleased' and '## [Unreleased]'.
+          if grep -qE '^## \[?Unreleased\]?$' CHANGELOG.md; then
+            sed -i -E "0,/^## \[?Unreleased\]?$/s//## [Unreleased]\n\n## [${v}] - $(date +%F)/" CHANGELOG.md
+            git add CHANGELOG.md
+          fi
+          git add package.json package-lock.json
+          git commit -m "chore(release): v${v}"
+          # annotated, not lightweight: --follow-tags only pushes
+          # annotated tags; a lightweight tag would stay in the runner
+          # and every future bump would scan the full history again
+          git tag -a "v${v}" -m "v${v}"
+          git push origin HEAD:main --follow-tags

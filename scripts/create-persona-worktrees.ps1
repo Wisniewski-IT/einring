@@ -5,7 +5,7 @@
 .DESCRIPTION
   Convention: +wit/common/conventions/git-worktrees.md
   - worktree dir: <TargetRoot>\<repo>-<persona>
-  - persona list: +wit/agents/personas/*/profile.md (trurl/profile.md -> trurl)
+  - persona list: local or parent +wit/agents/personas/*/profile.md (trurl/profile.md -> trurl)
   - existing persona branch -> checked out; origin/<persona> -> tracked;
     otherwise a new branch is created from -BaseBranch (wip)
   - stale worktree registrations are pruned first
@@ -35,7 +35,15 @@ try {
         Select-String -Pattern '^branch refs/heads/(.+)$' |
         ForEach-Object { $_.Matches[0].Groups[1].Value }
 
-    $personas = Get-ChildItem "$repo\+wit\agents\personas\*\profile.md" |
+    $wit = Join-Path $repo '+wit'
+    if (-not (Test-Path (Join-Path $wit 'agents\personas'))) {
+        $wit = Join-Path (Join-Path $repo '..') '+wit'
+    }
+    $personaPattern = Join-Path $wit 'agents\personas\*\profile.md'
+    if (-not (Get-Item $personaPattern -ErrorAction SilentlyContinue)) {
+        throw "persona definitions not found at $personaPattern"
+    }
+    $personas = Get-ChildItem $personaPattern |
         ForEach-Object { $_.Directory.Name.ToLower() } |
         Sort-Object -Unique
 

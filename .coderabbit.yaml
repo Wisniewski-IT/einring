@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-US
+reviews:
+  profile: "assertive"
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/.next/**"
+    - "!**/build/**"
+    - "!**/dist/**"
+    - "!**/coverage/**"
+    - "!**/test-results/**"
+    - "!**/playwright-report/**"
+    - "!**/perf-results/**"
+    - "!**/vendor/**"
+  path_instructions:
+    - path: "src/**"
+      instructions: |
+        Flag missing input validation, missing tests for new logic, unsafe handling of secrets or credentials, and violations of repository-specific architectural boundaries documented in AGENTS.md or knowledge/decisions.md.
+    - path: "scripts/**"
+      instructions: |
+        Flag unsafe shell or Python behavior, credential exposure, destructive operations without explicit confirmation, and Windows/Git Bash incompatible redirects such as `2>nul`.
+    - path: ".github/workflows/**"
+      instructions: |
+        Flag unpinned third-party actions, missing least-privilege permissions, secrets in logs, and release or deploy steps that bypass scanning gates.
+    - path: ".gitlab-ci.yml"
+      instructions: |
+        Flag overly broad job permissions, secrets in logs, unpinned dependencies, and release or deploy steps that bypass scanning gates.
+  auto_review:
+    drafts: false

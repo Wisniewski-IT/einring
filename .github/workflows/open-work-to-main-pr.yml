@@ -28,7 +28,7 @@ jobs:
             fi
           done
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Create PR if work is ahead of main
         run: |

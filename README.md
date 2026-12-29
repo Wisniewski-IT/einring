@@ -56,7 +56,7 @@ scan reports because they contain matched values.
 Branches (`main`, `work`, `wip`, one per persona) and submodules follow `+wit/common/conventions/repo-setup.md`; the agent working procedure (persona worktrees) is in `+wit/common/conventions/git-worktrees.md`.
 
 ```bash
-git clone --recurse-submodules https://github.com/ManfredWisniewski/einring.git einring
+git clone --recurse-submodules https://github.com/Wisniewski-IT/einring.git einring
 cd einring
 git config submodule.recurse false
 git submodule update --init

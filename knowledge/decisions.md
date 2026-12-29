@@ -7,6 +7,7 @@ Each entry: decision, alternatives considered, reason. Change a decision by addi
 
 - **D01 Project name: `einring`** – "one ring to rule them all"; fits the norse naming of related WIT projects.
   - *2026-11-28 provenance*: The managed common template files last synced into this repository were sourced from `+wit` commit `a2606f4b791a4b0cf4cd6e0c89e1d7530e7ceaec` (`+wit/common/templates/common/`).
+  - *2026-12-29 provenance*: Re-synced managed files (incl. new CI-host-aware `update-from-templates.ps1`, `.coderabbit.yaml`, trivy/version-bump workflows; removed stale `.gitlab-ci.yml`, `ensure-gitlab-schedules.ps1`, `pull-on-open.*`) from `+wit` commit `3ee8b2b53d9dff4a798f6e994f0e85ab8170a1ce`.
 - **D02 Android application ID: `de.wit.einring`**, display name **Einring**.
 - **D03 Package names: `@einring/app`, `@einring/bff`, `@einring/tokens`.**
 

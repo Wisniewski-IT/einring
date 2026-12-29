@@ -85,6 +85,13 @@ def main():
             r = run(root, shutil.which('bash') or 'bash', script, mode)
             if r.returncode != 0:
                 errors.append('agent skills drift:\n' + (r.stdout + r.stderr).strip())
+    if entry.get('lfs_check', True):
+        r = run(root, 'git', 'lfs', 'version')
+        if r.returncode != 0:
+            errors.append('git-lfs not installed or not working (git lfs version failed)')
+        ga = os.path.join(root, '.gitattributes')
+        if not os.path.isfile(ga) or 'filter=lfs' not in open(ga, encoding='utf-8', errors='ignore').read():
+            errors.append('.gitattributes missing Git LFS filter patterns (wit-common D53, design/conventions/assets.md)')
     for e in errors: print(e)
     if errors: return 1
     print('structure ok')
