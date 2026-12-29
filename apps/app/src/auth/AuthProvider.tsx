@@ -1,5 +1,13 @@
 import type { UserManager } from "oidc-client-ts";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { config } from "~/config";
 import { clearSessionToken, getSessionToken, isEmbedded, setSessionToken } from "~/embedded";
 import { loadInstanceConfig } from "~/instance";
@@ -124,20 +132,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        loading,
-        login,
-        logout: embedded ? embeddedLogout : logout,
-        getAccessToken,
-        setSession,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const value = useMemo<AuthState>(
+    () => ({
+      user,
+      loading,
+      login,
+      logout: embedded ? embeddedLogout : logout,
+      getAccessToken,
+      setSession,
+    }),
+    [user, loading, login, embedded, embeddedLogout, getAccessToken, setSession],
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthState {

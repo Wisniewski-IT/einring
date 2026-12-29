@@ -65,30 +65,18 @@ export function createApi(getToken: TokenProvider) {
       if (!res.ok) throw new ApiError(res.status, body);
       return body as T;
     },
-    post: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: "POST",
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      }),
-    put: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: "PUT",
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      }),
-    patch: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: "PATCH",
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      }),
-    delete: <T>(path: string, body?: unknown) =>
-      request<T>(path, {
-        method: "DELETE",
-        body: body === undefined ? undefined : JSON.stringify(body),
-        headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      }),
+    post: <T>(path: string, body?: unknown) => request<T>(path, jsonInit("POST", body)),
+    put: <T>(path: string, body?: unknown) => request<T>(path, jsonInit("PUT", body)),
+    patch: <T>(path: string, body?: unknown) => request<T>(path, jsonInit("PATCH", body)),
+    delete: <T>(path: string, body?: unknown) => request<T>(path, jsonInit("DELETE", body)),
+  };
+}
+
+function jsonInit(method: string, body: unknown): RequestInit {
+  return {
+    method,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
   };
 }
 
