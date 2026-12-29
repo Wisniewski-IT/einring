@@ -1204,7 +1204,8 @@ export interface SchoolMessage {
 
 export interface SchoolContact {
   sub: string;
-  name: string | null;
+  name: string;
+  kind: string;
 }
 
 export interface SchoolEvent {

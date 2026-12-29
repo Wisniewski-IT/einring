@@ -66,7 +66,6 @@ import type {
   MatrixSelf,
   McpTokenCreated,
   McpTokens,
-  Me,
   ModulePrefs,
   ModuleRegistry,
   MusicdlJobResponse,
@@ -95,7 +94,6 @@ import type {
   SchoolInvoiceDetail,
   SchoolLesson,
   SchoolLessonType,
-  SchoolMakeupRequest,
   SchoolMe,
   SchoolMessage,
   SchoolPerson,
@@ -129,7 +127,6 @@ export function useApi() {
 }
 
 export const keys = {
-  me: ["me"] as const,
   connection: ["nextcloud", "connection"] as const,
   tablesApp: ["tables", "app"] as const,
   tableNode: (type: TableNodeType, id: number) => ["tables", "node", type, id] as const,
@@ -199,11 +196,6 @@ export function useModuleRegistry(enabled = true) {
     enabled,
     staleTime: Infinity,
   });
-}
-
-export function useMe() {
-  const api = useApi();
-  return useQuery({ queryKey: keys.me, queryFn: () => api.get<Me>("/me") });
 }
 
 export function useNextcloudConnection(enabled = true) {
@@ -1755,15 +1747,6 @@ export function useSchoolSavePerson() {
   });
 }
 
-export function useSchoolDeletePerson() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.delete(`/school/persons/${id}`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "persons"] }),
-  });
-}
-
 export function useSchoolLinkPerson() {
   const api = useApi();
   const qc = useQueryClient();
@@ -1813,16 +1796,6 @@ export function useSchoolLessonTypes(enabled = true) {
     queryKey: [...SCHOOL, "lesson-types"],
     queryFn: () => api.get<{ lessonTypes: SchoolLessonType[] }>("/school/lesson-types"),
     enabled,
-  });
-}
-
-export function useSchoolSaveLessonType() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      api.post<{ id: string }>("/school/lesson-types", body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "lesson-types"] }),
   });
 }
 
@@ -1882,16 +1855,6 @@ export function useSchoolCreateLesson() {
   });
 }
 
-export function useSchoolPatchLesson() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { id: string; body: Record<string, unknown> }) =>
-      api.patch(`/school/lessons/${input.id}`, input.body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "lessons"] }),
-  });
-}
-
 export function useSchoolCheckConflicts() {
   const api = useApi();
   return useMutation({
@@ -1945,15 +1908,6 @@ export function useSchoolReportAbsence() {
   });
 }
 
-export function useSchoolMakeupRequests(enabled = true) {
-  const api = useApi();
-  return useQuery({
-    queryKey: [...SCHOOL, "makeup-requests"],
-    queryFn: () => api.get<{ requests: SchoolMakeupRequest[] }>("/school/makeup-requests"),
-    enabled,
-  });
-}
-
 export function useSchoolHolidays(enabled = true) {
   const api = useApi();
   return useQuery({
@@ -1973,15 +1927,6 @@ export function useSchoolSaveHoliday() {
   });
 }
 
-export function useSchoolDeleteHoliday() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => api.delete(`/school/holidays/${id}`),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "holidays"] }),
-  });
-}
-
 export function useSchoolInstruments(enabled = true) {
   const api = useApi();
   return useQuery({
@@ -1991,37 +1936,12 @@ export function useSchoolInstruments(enabled = true) {
   });
 }
 
-export function useSchoolSaveInstrument() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      api.post<{ id: string }>("/school/instruments", body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "instruments"] }),
-  });
-}
-
 export function useSchoolRentals(enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: [...SCHOOL, "rentals"],
     queryFn: () => api.get<{ rentals: SchoolRental[] }>("/school/rentals"),
     enabled,
-  });
-}
-
-export function useSchoolSaveRental() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { id?: string; body: Record<string, unknown> }) =>
-      input.id
-        ? api.patch(`/school/rentals/${input.id}`, input.body)
-        : api.post<{ id: string }>("/school/rentals", input.body),
-    onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: [...SCHOOL, "rentals"] });
-      void qc.invalidateQueries({ queryKey: [...SCHOOL, "instruments"] });
-    },
   });
 }
 
@@ -2165,21 +2085,6 @@ export function useSchoolSaveEvent() {
       input.id
         ? api.patch(`/school/events/${input.id}`, input.body)
         : api.post<{ id: string }>("/school/events", input.body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "events"] }),
-  });
-}
-
-export function useSchoolEventParticipants() {
-  const api = useApi();
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: {
-      eventId: string;
-      participants: { studentId: string; piece?: string }[];
-    }) =>
-      api.put(`/school/events/${input.eventId}/participants`, {
-        participants: input.participants,
-      }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: [...SCHOOL, "events"] }),
   });
 }

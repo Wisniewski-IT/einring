@@ -164,10 +164,6 @@ function ceilDaysNeeded(remaining: Rational, rate: Rational): bigint {
   return ceilDivPositive(remaining.num * rate.den, remaining.den * rate.num);
 }
 
-function rationalToNumber(value: Rational): number {
-  return Number(value.num) / Number(value.den);
-}
-
 /** Round a positive milli-pill rational to the nearest whole milli-pill for API display. */
 function rationalMilliToPills(value: Rational): number {
   const roundedMilli = (2n * value.num + value.den) / (2n * value.den);
@@ -256,16 +252,6 @@ function consumptionMilliRational(
     cursor = segmentEnd;
   }
   return total;
-}
-
-/** Milli-pills consumed on the complete, unpaused calendar days in `[startDay, endDay)`. */
-export function consumptionMilli(
-  startDay: number,
-  endDay: number,
-  revisionInput: EinpillRevisionInput[],
-  pauseInput?: EinpillPauseInput[],
-): number {
-  return rationalToNumber(consumptionMilliRational(startDay, endDay, revisionInput, pauseInput));
 }
 
 /**
