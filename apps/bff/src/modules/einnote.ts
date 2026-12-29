@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { z } from "zod";
 import type { AppContext } from "../app.js";
 import type { EinnoteNoteRow, EinnoteSourceRow } from "../db.js";
-import { connectorCred, connectorGet } from "./connectors.js";
+import { connectorCred, connectorGet, normalizeBase } from "./connectors.js";
+import { validBranchName } from "./git-branch.js";
+import { branchByName, projectByPath, validGitLabProjectPath } from "./gitlab.js";
 import { resolveConflict } from "./einnote/conflicts.js";
 import { EinGit } from "./einnote/git.js";
 import { enqueueKeyed, runSourceSync } from "./einnote/sync.js";
@@ -21,30 +23,6 @@ import type { BffModule } from "./types.js";
 const ownerSchema = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,98}[A-Za-z0-9])?$/);
 const repoSchema = z.string().regex(/^[A-Za-z0-9._-]{1,100}$/);
 
-function validBranchCharacters(value: string): boolean {
-  for (const ch of value) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp <= 32 || cp === 127 || "~^?*[]:\\".includes(ch)) return false;
-  }
-  return true;
-}
-
-function validBranchName(value: string): boolean {
-  if (!validBranchCharacters(value)) return false;
-  if (
-    value.includes("..") ||
-    value.includes("@{") ||
-    value.startsWith("/") ||
-    value.endsWith("/") ||
-    value.endsWith(".") ||
-    value.endsWith(".lock") ||
-    value.includes("//") ||
-    value === "@"
-  )
-    return false;
-  return value.split("/").every((part) => part !== "" && !part.startsWith("."));
-}
-
 const branchSchema = z.string().min(1).max(200).refine(validBranchName);
 
 function validMarkdownPath(path: string): boolean {
@@ -59,15 +37,26 @@ function validMarkdownPath(path: string): boolean {
   return parts.every((p) => p !== "" && p !== "." && p !== "..");
 }
 
-const templateSchema = z.array(
-  z.object({
-    owner: ownerSchema,
-    repo: repoSchema,
-    branch: branchSchema,
-    paths: z.array(z.string().min(1).max(1000).refine(validMarkdownPath)).max(200).default([]),
-    label: z.string().max(120).optional(),
-  }),
-);
+const templatePathsSchema = z
+  .array(z.string().min(1).max(1000).refine(validMarkdownPath))
+  .max(200)
+  .default([]);
+const githubTemplateSchema = z.object({
+  backend: z.literal("github").optional(),
+  owner: ownerSchema,
+  repo: repoSchema,
+  branch: branchSchema,
+  paths: templatePathsSchema,
+  label: z.string().max(120).optional(),
+});
+const gitlabTemplateSchema = z.object({
+  backend: z.literal("gitlab"),
+  projectPath: z.string().max(1000).refine(validGitLabProjectPath),
+  branch: branchSchema,
+  paths: templatePathsSchema,
+  label: z.string().max(120).optional(),
+});
+const templateSchema = z.array(z.union([githubTemplateSchema, gitlabTemplateSchema]));
 
 const configSchema = z.object({
   TEMPLATES: z
@@ -152,12 +141,21 @@ const configSchema = z.object({
 });
 type EinnoteConfig = z.infer<typeof configSchema>;
 
-const sourceCreateSchema = z.object({
+const sourcePathsSchema = z.array(z.string()).max(200).optional();
+const githubSourceCreateSchema = z.object({
+  backend: z.literal("github").optional(),
   owner: ownerSchema,
   repo: repoSchema,
   branch: branchSchema,
-  paths: z.array(z.string()).max(200).optional(),
+  paths: sourcePathsSchema,
 });
+const gitlabSourceCreateSchema = z.object({
+  backend: z.literal("gitlab"),
+  projectPath: z.string().max(1000).refine(validGitLabProjectPath),
+  branch: branchSchema,
+  paths: sourcePathsSchema,
+});
+const sourceCreateSchema = z.union([githubSourceCreateSchema, gitlabSourceCreateSchema]);
 const contentSchema = z.object({ content: z.string(), mirrorRev: z.number().int().min(1) });
 const resolveSchema = z.object({ resolution: z.enum(["local", "remote", "both"]) });
 const pathSchema = z.string().min(1).max(1000);
@@ -169,6 +167,7 @@ function apiSource(row: EinnoteSourceRow) {
     owner: row.owner,
     repo: row.repo,
     branch: row.branch,
+    instanceUrl: row.instanceUrl ?? null,
     lastSyncAt: row.lastSyncAt,
     lastSyncError: row.lastSyncError,
     lastCommitSha: row.lastCommitSha,
@@ -205,14 +204,104 @@ interface GitHubBranchRaw {
   name?: string;
 }
 
-function githubUsable(ctx: AppContext): boolean {
-  return ctx.modules.some(({ module }) => module.id === "github");
+type NoteBackend = "github" | "gitlab";
+
+function noteBackend(value: string): NoteBackend {
+  return value === "gitlab" ? "gitlab" : "github";
 }
 
-function gitFor(ctx: AppContext, source: EinnoteSourceRow, config: EinnoteConfig): EinGit | null {
-  if (!githubUsable(ctx)) return null;
-  const cred = connectorCred(ctx, source.sub, "github");
+function backendUsable(ctx: AppContext, backend: NoteBackend): boolean {
+  return ctx.modules.some(({ module }) => module.id === backend);
+}
+
+function connectionFor(ctx: AppContext, sub: string, backend: NoteBackend) {
+  return backendUsable(ctx, backend) ? connectorCred(ctx, sub, backend) : null;
+}
+
+function sourceProjectPath(source: Pick<EinnoteSourceRow, "owner" | "repo">): string {
+  return `${source.owner}/${source.repo}`;
+}
+
+type GitLabValidation =
+  | {
+      ok: true;
+      owner: string;
+      repo: string;
+      externalId: string;
+      instanceUrl: string;
+    }
+  | { ok: false; status: number; error: string };
+
+async function validateGitLabSource(
+  ctx: AppContext,
+  sub: string,
+  projectPath: string,
+  branch: string,
+): Promise<GitLabValidation> {
+  const cred = connectionFor(ctx, sub, "gitlab");
+  if (!cred) return { ok: false, status: 424, error: "gitlab not connected" };
+  const found = await projectByPath(ctx, cred, projectPath);
+  if ("rejected" in found) {
+    return { ok: false, status: 401, error: "gitlab rejected the token" };
+  }
+  if ("failed" in found) {
+    return found.failed === 404
+      ? { ok: false, status: 404, error: "project not found" }
+      : { ok: false, status: 502, error: "gitlab unavailable" };
+  }
+  const branchResult = await branchByName(ctx, cred, found.project.id, branch);
+  if ("rejected" in branchResult) {
+    return { ok: false, status: 401, error: "gitlab rejected the token" };
+  }
+  if ("failed" in branchResult) {
+    return branchResult.failed === 404
+      ? { ok: false, status: 422, error: "branch not pushable" }
+      : { ok: false, status: 502, error: "gitlab unavailable" };
+  }
+  if (branchResult.branch.name !== branch || !branchResult.branch.canPush) {
+    return { ok: false, status: 422, error: "branch not pushable" };
+  }
+  const fullPath = found.project.pathWithNamespace;
+  const cut = fullPath.lastIndexOf("/");
+  if (cut < 1) return { ok: false, status: 502, error: "gitlab unavailable" };
+  return {
+    ok: true,
+    owner: fullPath.slice(0, cut),
+    repo: fullPath.slice(cut + 1),
+    externalId: String(found.project.id),
+    instanceUrl: normalizeBase(cred.url),
+  };
+}
+
+async function gitFor(
+  ctx: AppContext,
+  source: EinnoteSourceRow,
+  config: EinnoteConfig,
+): Promise<EinGit | null> {
+  const backend = noteBackend(source.backend);
+  const cred = connectionFor(ctx, source.sub, backend);
   if (!cred) return null;
+  if (backend === "gitlab") {
+    if (!source.instanceUrl || normalizeBase(cred.url) !== normalizeBase(source.instanceUrl)) {
+      return null;
+    }
+    if (!source.externalId) return null;
+    const found = await projectByPath(ctx, cred, sourceProjectPath(source));
+    if (!("project" in found)) return null;
+    if (
+      String(found.project.id) !== source.externalId ||
+      found.project.pathWithNamespace !== sourceProjectPath(source)
+    ) {
+      return null;
+    }
+    return new EinGit(
+      join(ctx.config.DATA_DIR, "einnote", "git", source.id),
+      EinGit.repoUrl(cred.url, source.owner, source.repo, { preserveInstancePath: true }),
+      source.branch,
+      { webUrl: cred.url, token: cred.secret, followRedirects: false },
+      config.GIT_TIMEOUT_MS,
+    );
+  }
   return new EinGit(
     join(ctx.config.DATA_DIR, "einnote", "git", source.id),
     EinGit.repoUrl(cred.url, source.owner, source.repo),
@@ -257,8 +346,7 @@ async function registerPath(
 
 export const einnoteModule: BffModule<EinnoteConfig> = {
   id: "einnote",
-  version: "0.2.0",
-  requires: ["github"],
+  version: "0.3.0",
   configSchema,
 
   register(api, ctx, config) {
@@ -271,8 +359,7 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
         "X-GitHub-Api-Version": "2022-11-28",
       });
 
-    const connectionFor = (sub: string) =>
-      githubUsable(ctx) ? connectorCred(ctx, sub, "github") : null;
+
 
     // --- Read-aloud (TTS, spec: einnote-tts) ---
     const ttsDir = join(ctx.config.DATA_DIR, "einnote", "tts");
@@ -382,7 +469,7 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
     });
 
     api.get("/repos", async (req, reply) => {
-      const cred = connectionFor(req.user.sub);
+      const cred = connectionFor(ctx, req.user.sub, "github");
       if (!cred) return reply.code(424).send({ error: "github not connected" });
       const repos: {
         owner: string;
@@ -421,7 +508,7 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
     api.get("/repos/:owner/:repo/branches", async (req, reply) => {
       const params = z.object({ owner: ownerSchema, repo: repoSchema }).safeParse(req.params);
       if (!params.success) return reply.code(400).send({ error: "invalid repository" });
-      const cred = connectionFor(req.user.sub);
+      const cred = connectionFor(ctx, req.user.sub, "github");
       if (!cred) return reply.code(424).send({ error: "github not connected" });
       const { owner, repo } = params.data;
       const branches: string[] = [];
@@ -454,23 +541,53 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
       const parsed = sourceCreateSchema.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: "invalid source" });
       const input = parsed.data;
+      let backend: NoteBackend = "github";
+      let owner: string;
+      let repo: string;
+      let externalId: string | undefined;
+      let instanceUrl: string | undefined;
+      if (input.backend === "gitlab") {
+        backend = "gitlab";
+        const validated = await validateGitLabSource(
+          ctx,
+          req.user.sub,
+          input.projectPath,
+          input.branch,
+        );
+        if (!validated.ok) return reply.code(validated.status).send({ error: validated.error });
+        owner = validated.owner;
+        repo = validated.repo;
+        externalId = validated.externalId;
+        instanceUrl = validated.instanceUrl;
+      } else {
+        owner = input.owner;
+        repo = input.repo;
+      }
       const existing = store
         .listEinnoteSources(req.user.sub)
-        .find((s) => s.owner === input.owner && s.repo === input.repo && s.branch === input.branch);
+        .find(
+          (s) =>
+            s.backend === backend &&
+            s.owner === owner &&
+            s.repo === repo &&
+            s.branch === input.branch,
+        );
       if (existing)
         return reply.code(409).send({ error: "source exists", source: apiSource(existing) });
       const source = store.createEinnoteSource({
         id: randomUUID(),
         sub: req.user.sub,
-        backend: "github",
-        owner: input.owner,
-        repo: input.repo,
+        backend,
+        owner,
+        repo,
         branch: input.branch,
+        externalId,
+        instanceUrl,
       });
-      const git = gitFor(ctx, source, config);
+      const git = await gitFor(ctx, source, config);
       if (!git) {
         store.deleteEinnoteSource(req.user.sub, source.id);
-        return reply.code(424).send({ error: "github not connected" });
+        return reply.code(424).send({ error: `${backend} not connected` });
       }
       try {
         await git.prepare();
@@ -495,28 +612,62 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
       const index = Number((req.params as { index: string }).index);
       const template = templates[index];
       if (!template) return reply.code(404).send({ error: "template not found" });
+      let backend: NoteBackend = "github";
+      let owner: string;
+      let repo: string;
+      let externalId: string | undefined;
+      let instanceUrl: string | undefined;
+      if (template.backend === "gitlab") {
+        backend = "gitlab";
+        const validated = await validateGitLabSource(
+          ctx,
+          req.user.sub,
+          template.projectPath,
+          template.branch,
+        );
+        if (!validated.ok) return reply.code(validated.status).send({ error: validated.error });
+        owner = validated.owner;
+        repo = validated.repo;
+        externalId = validated.externalId;
+        instanceUrl = validated.instanceUrl;
+      } else {
+        owner = template.owner;
+        repo = template.repo;
+      }
       let source = store
         .listEinnoteSources(req.user.sub)
         .find(
           (s) =>
-            s.owner === template.owner && s.repo === template.repo && s.branch === template.branch,
+            s.backend === backend &&
+            s.owner === owner &&
+            s.repo === repo &&
+            s.branch === template.branch,
         );
+      if (
+        source &&
+        backend === "gitlab" &&
+        normalizeBase(source.instanceUrl ?? "") !== instanceUrl
+      ) {
+        return reply.code(409).send({ error: "source exists", source: apiSource(source) });
+      }
       let createdSource = false;
       if (!source) {
         source = store.createEinnoteSource({
           id: randomUUID(),
           sub: req.user.sub,
-          backend: "github",
-          owner: template.owner,
-          repo: template.repo,
+          backend,
+          owner,
+          repo,
           branch: template.branch,
+          externalId,
+          instanceUrl,
         });
         createdSource = true;
       }
-      const git = gitFor(ctx, source, config);
+      const git = await gitFor(ctx, source, config);
       if (!git) {
         if (createdSource) store.deleteEinnoteSource(req.user.sub, source.id);
-        return reply.code(424).send({ error: "github not connected" });
+        return reply.code(424).send({ error: `${backend} not connected` });
       }
       try {
         await git.prepare();
@@ -559,8 +710,10 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
           path.includes(".."))
       )
         return reply.code(400).send({ error: "invalid path" });
-      const git = gitFor(ctx, source, config);
-      if (!git) return reply.code(424).send({ error: "github not connected" });
+      const git = await gitFor(ctx, source, config);
+      if (!git) {
+        return reply.code(424).send({ error: `${noteBackend(source.backend)} not connected` });
+      }
       await git.prepare();
       const entries = (await git.listTree(path))
         .filter((e) => e.type === "tree" || /\.md$/i.test(e.path))
@@ -576,8 +729,10 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
       if (!parsed.success || !validMarkdownPath(parsed.data.path)) {
         return reply.code(400).send({ error: "invalid path" });
       }
-      const git = gitFor(ctx, source, config);
-      if (!git) return reply.code(424).send({ error: "github not connected" });
+      const git = await gitFor(ctx, source, config);
+      if (!git) {
+        return reply.code(424).send({ error: `${noteBackend(source.backend)} not connected` });
+      }
       await git.prepare();
       const r = await registerPath(
         git,
@@ -653,7 +808,7 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
     });
 
     const syncSource = async (sub: string, source: EinnoteSourceRow) => {
-      const git = gitFor(ctx, source, config);
+      const git = await gitFor(ctx, source, config);
       if (!git) {
         return {
           status: "error" as const,
@@ -661,7 +816,7 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
           pulled: 0,
           conflicts: 0,
           missing: 0,
-          errors: ["github not connected"],
+          errors: [`${noteBackend(source.backend)} not connected`],
         };
       }
       return enqueueKeyed(`${sub}:${source.id}`, () =>
@@ -692,8 +847,10 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
         return reply.code(409).send({ error: "no open conflict" });
       const source = store.getEinnoteSource(req.user.sub, note.sourceId);
       if (!source) return reply.code(404).send({ error: "source not found" });
-      const git = gitFor(ctx, source, config);
-      if (!git) return reply.code(424).send({ error: "github not connected" });
+      const git = await gitFor(ctx, source, config);
+      if (!git) {
+        return reply.code(424).send({ error: `${noteBackend(source.backend)} not connected` });
+      }
       try {
         const resolved = await enqueueKeyed(`einnote-note:${req.user.sub}:${note.id}`, () =>
           enqueueKeyed(`${req.user.sub}:${source.id}`, () =>

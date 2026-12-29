@@ -231,6 +231,10 @@ export interface EinnoteSourceRow {
   owner: string;
   repo: string;
   branch: string;
+  /** Backend-specific stable repository identity (GitLab numeric project id as string). */
+  externalId?: string | null;
+  /** Canonical connector instance base captured at source validation (GitLab). */
+  instanceUrl?: string | null;
   createdAt: string;
   updatedAt: string;
   lastSyncAt: string | null;
@@ -729,6 +733,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS einpill_open_pause
 CREATE TABLE IF NOT EXISTS einnote_sources (
   id TEXT PRIMARY KEY, sub TEXT NOT NULL, backend TEXT NOT NULL DEFAULT 'github',
   owner TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL,
+  external_id TEXT, instance_url TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
   last_sync_at TEXT, last_sync_error TEXT, last_commit_sha TEXT,
   UNIQUE(sub, backend, owner, repo, branch)
@@ -820,6 +825,14 @@ function migrate(db: DatabaseSync) {
   );
   if (!einnoteNoteCols.has("tts_language")) {
     db.exec("ALTER TABLE einnote_notes ADD COLUMN tts_language TEXT");
+  }
+  const einnoteSourceCols = new Set(
+    (db.prepare("PRAGMA table_info(einnote_sources)").all() as { name: string }[]).map(
+      (c) => c.name,
+    ),
+  );
+  for (const col of ["external_id", "instance_url"]) {
+    if (!einnoteSourceCols.has(col)) db.exec(`ALTER TABLE einnote_sources ADD COLUMN ${col} TEXT`);
   }
 }
 
@@ -1149,11 +1162,13 @@ export function openStore(path: string): Store {
     "DELETE FROM einpill_package_pauses WHERE sub = ? AND package_id = ?",
   );
 
-  const EINNOTE_SOURCE_COLS = `id, sub, backend, owner, repo, branch, created_at AS createdAt,
+  const EINNOTE_SOURCE_COLS = `id, sub, backend, owner, repo, branch,
+    external_id AS externalId, instance_url AS instanceUrl, created_at AS createdAt,
     updated_at AS updatedAt, last_sync_at AS lastSyncAt, last_sync_error AS lastSyncError,
     last_commit_sha AS lastCommitSha`;
   const putEinnoteSource = db.prepare(
-    "INSERT INTO einnote_sources (id, sub, backend, owner, repo, branch) VALUES (?, ?, ?, ?, ?, ?)",
+    `INSERT INTO einnote_sources (id, sub, backend, owner, repo, branch, external_id, instance_url)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   const getEinnoteSource = db.prepare(
     `SELECT ${EINNOTE_SOURCE_COLS} FROM einnote_sources WHERE sub = ? AND id = ?`,
@@ -1643,7 +1658,16 @@ export function openStore(path: string): Store {
       return getEinpillPause.get(sub, id) as unknown as EinpillPackagePauseRow;
     },
     createEinnoteSource: (src) => {
-      putEinnoteSource.run(src.id, src.sub, src.backend, src.owner, src.repo, src.branch);
+      putEinnoteSource.run(
+        src.id,
+        src.sub,
+        src.backend,
+        src.owner,
+        src.repo,
+        src.branch,
+        src.externalId ?? null,
+        src.instanceUrl ?? null,
+      );
       return getEinnoteSource.get(src.sub, src.id) as unknown as EinnoteSourceRow;
     },
     getEinnoteSource: (sub, id) =>

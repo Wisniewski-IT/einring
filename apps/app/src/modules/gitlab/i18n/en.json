@@ -1,6 +1,6 @@
 {
   "nav": "GitLab",
-  "intro": "Connect GitLab so your pending todos (assignments, mentions, review requests, failed pipelines) show up in EinHub and here. Create a personal access token in GitLab under Preferences → Access → Personal Access Token → legacy token (scope: read_api). Only the server domain is needed — no username.",
+  "intro": "Connect GitLab so your pending todos (assignments, mentions, review requests, failed pipelines) show up in EinHub and here, and so projects can be browsed for EinNote. Enter the GitLab host root or the instance base including a relative path (for example https://gitlab.example.com or https://example.com/gitlab). Create a personal access token with scopes read_api and write_repository; the broader api scope also works but is not required. Only the server address is needed — no username.",
   "apiKey": "Personal access token",
   "apiKeyPlaceholder": "glpat-…",
   "url": "GitLab URL",
@@ -13,5 +13,21 @@
   "hint": "New GitLab todos now appear in EinHub and EinChat can list them.",
   "invalidKey": "GitLab rejected this token.",
   "error": "GitLab request failed ({{status}}).",
-  "empty": "No pending todos — all done."
+  "empty": "No pending todos — all done.",
+  "browserTitle": "Repository browser",
+  "browserIntro": "Choose one of your GitLab projects to inspect its branches. Nested group paths are supported.",
+  "todosTitle": "Pending todos",
+  "selectProject": "Select project",
+  "selectBranch": "Select branch",
+  "choose": "Choose",
+  "defaultBranchBadge": "default",
+  "pushBadge": "push",
+  "readOnlyBadge": "read-only",
+  "browserError": "GitLab projects or branches could not be loaded.",
+  "projectsEmpty": "No GitLab projects found for this token.",
+  "branchesEmpty": "This project has no branches.",
+  "noPushableBranches": "No writable branches found for this project.",
+  "browserTruncated": "The list is truncated after 300 entries.",
+  "defaultBranch": "Default branch: {{branch}}",
+  "openProject": "Open project"
 }

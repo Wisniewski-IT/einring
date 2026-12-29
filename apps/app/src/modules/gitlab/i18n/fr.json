@@ -1,6 +1,6 @@
 {
   "nav": "GitLab",
-  "intro": "Connectez GitLab pour que vos tâches en attente (assignations, mentions, revues, pipelines échoués) apparaissent dans EinHub et ici. Créez un jeton d'accès personnel dans GitLab sous Préférences → Accès → Jeton d'accès personnel → jeton legacy (portée : read_api). Seul le domaine du serveur est requis — pas de nom d'utilisateur.",
+  "intro": "Connectez GitLab pour que vos tâches en attente (assignations, mentions, revues, pipelines échoués) apparaissent dans EinHub et ici, et pour parcourir les projets destinés à EinNote. Saisissez la racine de l’hôte GitLab ou la base d’instance avec un chemin relatif (par exemple https://gitlab.example.com ou https://example.com/gitlab). Créez un jeton d’accès personnel avec les portées read_api et write_repository ; la portée api, plus large, fonctionne aussi mais n’est pas nécessaire. Seule l’adresse du serveur est requise — pas de nom d’utilisateur.",
   "apiKey": "Jeton d'accès personnel",
   "apiKeyPlaceholder": "glpat-…",
   "url": "URL GitLab",
@@ -13,5 +13,21 @@
   "hint": "Les nouvelles tâches GitLab apparaissent dans EinHub et EinChat peut les lister.",
   "invalidKey": "GitLab a rejeté ce jeton.",
   "error": "Échec de la requête GitLab ({{status}}).",
-  "empty": "Aucune tâche en attente — tout est fait."
+  "empty": "Aucune tâche en attente — tout est fait.",
+  "browserTitle": "Navigateur de dépôts",
+  "browserIntro": "Choisissez un de vos projets GitLab pour inspecter ses branches. Les chemins de groupes imbriqués sont pris en charge.",
+  "todosTitle": "Tâches en attente",
+  "selectProject": "Sélectionner un projet",
+  "selectBranch": "Sélectionner une branche",
+  "choose": "Choisir",
+  "defaultBranchBadge": "défaut",
+  "pushBadge": "écriture",
+  "readOnlyBadge": "lecture seule",
+  "browserError": "Les projets ou branches GitLab n’ont pas pu être chargés.",
+  "projectsEmpty": "Aucun projet GitLab trouvé pour ce jeton.",
+  "branchesEmpty": "Ce projet n’a aucune branche.",
+  "noPushableBranches": "Aucune branche accessible en écriture trouvée pour ce projet.",
+  "browserTruncated": "La liste est tronquée après 300 entrées.",
+  "defaultBranch": "Branche par défaut : {{branch}}",
+  "openProject": "Ouvrir le projet"
 }

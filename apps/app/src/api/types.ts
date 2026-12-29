@@ -478,6 +478,34 @@ export interface GitLabTodos {
   todos: GitLabTodo[];
 }
 
+/** One membership-visible GitLab project offered for browsing/source selection. */
+export interface GitLabProject {
+  id: number;
+  path: string;
+  pathWithNamespace: string;
+  name: string;
+  nameWithNamespace: string;
+  defaultBranch: string;
+  webUrl: string;
+  httpUrlToRepo: string;
+}
+
+export interface GitLabProjectsResponse {
+  projects: GitLabProject[];
+  truncated: boolean;
+}
+
+export interface GitLabBranch {
+  name: string;
+  canPush: boolean;
+  default: boolean;
+}
+
+export interface GitLabBranchesResponse {
+  branches: GitLabBranch[];
+  truncated: boolean;
+}
+
 /** One itsaplan board — a project the connected user is a member of. */
 export interface ItsaplanBoard {
   id: number;
@@ -1318,22 +1346,30 @@ export interface MusicdlJobResponse {
 
 export interface EinnoteSource {
   id: string;
-  backend: string;
+  backend: "github" | "gitlab";
   owner: string;
   repo: string;
   branch: string;
+  /** Canonical GitLab instance base this source is bound to; null for GitHub/legacy rows. */
+  instanceUrl: string | null;
   lastSyncAt: string | null;
   lastSyncError: string | null;
   lastCommitSha: string | null;
 }
 
-export interface EinnoteTemplate {
-  owner: string;
-  repo: string;
+interface EinnoteTemplateBase {
   branch: string;
   paths: string[];
   label?: string;
 }
+
+export type EinnoteTemplate =
+  | (EinnoteTemplateBase & { backend?: "github"; owner: string; repo: string })
+  | (EinnoteTemplateBase & { backend: "gitlab"; projectPath: string });
+
+export type EinnoteSourceCreateInput =
+  | { backend?: "github"; owner: string; repo: string; branch: string; paths?: string[] }
+  | { backend: "gitlab"; projectPath: string; branch: string; paths?: string[] };
 
 export type EinnoteSyncState =
   | "synced"

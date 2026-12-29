@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
+import type { AddressInfo } from "node:net";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type EinnoteSourceRow, openStore, type Store } from "../../db.js";
@@ -10,6 +12,16 @@ import { enqueueKeyed, runSourceSync } from "./sync.js";
 
 async function git(cwd: string, args: string[], input?: string) {
   return (await runGit(args, { cwd, input })).toString("utf8").trim();
+}
+
+
+async function listen(server: Server) {
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  return (server.address() as AddressInfo).port;
+}
+
+async function closeServer(server: Server) {
+  await new Promise<void>((resolve) => server.close(() => resolve()));
 }
 
 function writeSeedFile(seed: string, path: string, content: string) {
@@ -348,6 +360,59 @@ describe("einnote sync with real git", () => {
     expect(await remoteBlob(c.f.remote, resolved.conflictCopyPath)).toBe("newest local v2");
     c.store.close();
   });
+
+  it("does not follow git redirects when followRedirects is disabled", async () => {
+    let targetHits = 0;
+    const target = createServer((_req, res) => {
+      targetHits += 1;
+      res.statusCode = 404;
+      res.end();
+    });
+    let base = "";
+    const redirector = createServer((req, res) => {
+      res.writeHead(302, { location: `${base.replace(/\/$/, "")}${req.url ?? ""}` });
+      res.end();
+    });
+    const redirectPort = await listen(redirector);
+    const targetPort = await listen(target);
+    base = `http://127.0.0.1:${redirectPort}`;
+    const targetBase = `http://127.0.0.1:${targetPort}`;
+    redirector.removeAllListeners("request");
+    redirector.on("request", (req, res) => {
+      res.writeHead(302, { location: `${targetBase}${req.url ?? ""}` });
+      res.end();
+    });
+    try {
+      const authFor = (followRedirects: boolean) => ({
+        webUrl: base,
+        token: "secret-token",
+        followRedirects,
+      });
+      await expect(
+        new EinGit(
+          join(mkdtempSync(join(tmpdir(), "einnote-redirect-cache-")), "work"),
+          `${base}/o/r.git`,
+          "main",
+          authFor(false),
+          3000,
+        ).prepare(),
+      ).rejects.toThrow();
+      expect(targetHits).toBe(0);
+      await expect(
+        new EinGit(
+          join(mkdtempSync(join(tmpdir(), "einnote-redirect-cache-")), "work"),
+          `${base}/o/r.git`,
+          "main",
+          authFor(true),
+          3000,
+        ).prepare(),
+      ).rejects.toThrow();
+      expect(targetHits).toBeGreaterThan(0);
+    } finally {
+      await Promise.all([closeServer(redirector), closeServer(target)]);
+    }
+  });
+
 });
 
 describe("enqueueKeyed", () => {

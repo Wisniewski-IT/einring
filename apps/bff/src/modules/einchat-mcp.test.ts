@@ -134,6 +134,9 @@ describe("einchat-mcp", () => {
     };
     expect(Array.isArray(list.result.tools)).toBe(true);
     for (const t of list.result.tools) expect(t.inputSchema).toBeTruthy();
+    const names = list.result.tools.map((t) => t.name);
+    expect(names).toContain("gitlab_projects");
+    expect(names).not.toContain("gitlab_branches");
 
     const badTool = (
       await rpc(app, token, {

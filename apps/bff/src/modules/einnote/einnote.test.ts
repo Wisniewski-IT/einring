@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../config.js";
+import { openStore } from "../../db.js";
 import { fakeFetch, json, TEST_USER, testApp, testEnv } from "../../test-utils.js";
 import { EinGit, runGit } from "./git.js";
 import { ttsCacheSeed } from "./tts.js";
@@ -19,10 +21,10 @@ function writeSeedFile(seed: string, path: string, content: string) {
   writeFileSync(target, content);
 }
 
-async function fileRemoteFixture(files: Record<string, string>) {
+async function fileRemoteFixture(files: Record<string, string>, repoPath = "o/r") {
   const dir = mkdtempSync(join(tmpdir(), "einnote-api-git-"));
   const remotes = join(dir, "remotes");
-  const remote = join(remotes, "o", "r.git");
+  const remote = join(remotes, ...repoPath.split("/")).concat(".git");
   const seed = join(dir, "seed");
   mkdirSync(dirname(remote), { recursive: true });
   await git(dir, ["init", "--bare", remote]);
@@ -476,7 +478,53 @@ describe("einnote API", () => {
       "https://ghes.example.com/o/r.git",
     );
     expect(EinGit.repoUrl("file:///tmp/remotes", "o", "r")).toBe("file:///tmp/remotes/o/r.git");
+    expect(
+      EinGit.repoUrl("https://example.com/gitlab", "group/sub", "notes", {
+        preserveInstancePath: true,
+      }),
+    ).toBe("https://example.com/gitlab/group/sub/notes.git");
+    expect(EinGit.repoUrl("https://example.com/gitlab", "group/sub", "notes")).toBe(
+      "https://example.com/group/sub/notes.git",
+    );
   });
+
+  it("migrates existing sources by adding nullable external identity columns", () => {
+    const dir = mkdtempSync(join(tmpdir(), "einnote-db-migration-"));
+    const path = join(dir, "einring.db");
+    const old = new DatabaseSync(path);
+    old.exec(`CREATE TABLE einnote_sources (
+      id TEXT PRIMARY KEY, sub TEXT NOT NULL, backend TEXT NOT NULL DEFAULT 'github',
+      owner TEXT NOT NULL, repo TEXT NOT NULL, branch TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_sync_at TEXT, last_sync_error TEXT, last_commit_sha TEXT,
+      UNIQUE(sub, backend, owner, repo, branch)
+    )`);
+    old.exec(
+      "INSERT INTO einnote_sources (id, sub, backend, owner, repo, branch) VALUES ('s1', 'user-1', 'github', 'o', 'r', 'main')",
+    );
+    old.close();
+
+    const store = openStore(path);
+    const existing = store.listEinnoteSources(TEST_USER.sub);
+    expect(existing).toHaveLength(1);
+    expect(existing[0]?.externalId ?? null).toBeNull();
+    expect(existing[0]?.instanceUrl ?? null).toBeNull();
+    store.createEinnoteSource({
+      id: "s2",
+      sub: TEST_USER.sub,
+      backend: "gitlab",
+      owner: "group/sub",
+      repo: "notes",
+      branch: "main",
+      externalId: "17",
+      instanceUrl: "https://gitlab.test",
+    });
+    const gitlab = store.getEinnoteSource(TEST_USER.sub, "s2");
+    expect(gitlab?.externalId).toBe("17");
+    expect(gitlab?.instanceUrl).toBe("https://gitlab.test");
+    store.close();
+  });
+
 });
 
 describe("einnote TTS API", () => {
@@ -606,5 +654,292 @@ describe("einnote TTS API", () => {
       headers: auth,
     });
     expect(res.json().voices).toEqual({ de: "de-ramona-low" });
+  });
+});
+
+describe("einnote GitLab backend", () => {
+  const GITLAB_TOKEN = "gitlab-test-token";
+  const PROJECT_PATH = "group/sub/notes";
+
+  function saveGitlabCredential(
+    store: Awaited<ReturnType<typeof testApp>>["store"],
+    secrets: Awaited<ReturnType<typeof testApp>>["secrets"],
+    url: string,
+  ) {
+    store.saveServiceCredential({
+      sub: TEST_USER.sub,
+      service: "gitlab",
+      url,
+      secretSealed: secrets.seal(GITLAB_TOKEN),
+    });
+  }
+
+  function gitlabRestFixture(bases: string | string[], projectPath = PROJECT_PATH) {
+    const baseList = Array.isArray(bases) ? bases : [bases];
+    const state = {
+      projectId: 17,
+      projectStatus: 200,
+      branchStatus: 200,
+      canPush: true,
+      calls: [] as string[],
+    };
+    const fetchImpl = fakeFetch((url) => {
+      state.calls.push(url);
+      for (const base of baseList) {
+        const api = `${base}/api/v4`;
+        if (url === `${api}/projects/${encodeURIComponent(projectPath)}`) {
+          if (state.projectStatus !== 200) return json({}, state.projectStatus);
+          return json({
+            id: state.projectId,
+            path: projectPath.split("/").at(-1),
+            path_with_namespace: projectPath,
+            name: "notes",
+            name_with_namespace: "group / sub / notes",
+            default_branch: "main",
+            web_url: `${base}/${projectPath}`,
+            http_url_to_repo: `${base}/${projectPath}.git`,
+          });
+        }
+        if (url === `${api}/projects/17/repository/branches/${encodeURIComponent("main")}`) {
+          if (state.branchStatus !== 200) return json({}, state.branchStatus);
+          return json({ name: "main", can_push: state.canPush, default: true });
+        }
+      }
+      return json({ error: `unexpected ${url}` }, 404);
+    });
+    return { fetchImpl, state };
+  }
+
+  const createGitlabSource = (
+    app: Awaited<ReturnType<typeof testApp>>["app"],
+    auth: Record<string, string>,
+    overrides: Record<string, unknown> = {},
+  ) =>
+    app.inject({
+      method: "POST",
+      url: "/api/einnote/sources",
+      headers: jsonHeaders(auth),
+      payload: { backend: "gitlab", projectPath: PROJECT_PATH, branch: "main", ...overrides },
+    });
+
+  it("creates a nested-path source without GitHub, edits it and syncs one non-force commit (SC-004)", async () => {
+    const f = await fileRemoteFixture({ "notes/a.md": "alpha\n" }, PROJECT_PATH);
+    const api = gitlabRestFixture(f.remotesUrl);
+    const { app, store, secrets, auth } = await testApp({
+      config: tempConfig(),
+      fetchImpl: api.fetchImpl,
+    });
+    saveGitlabCredential(store, secrets, f.remotesUrl);
+
+    const created = await createGitlabSource(app, auth, { paths: ["notes/a.md"] });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().invalidPaths).toEqual([]);
+    expect(created.json().notes).toHaveLength(1);
+    const source = created.json().source;
+    expect(source).toMatchObject({
+      backend: "gitlab",
+      owner: "group/sub",
+      repo: "notes",
+      branch: "main",
+      instanceUrl: f.remotesUrl,
+    });
+    expect(created.body).not.toContain(GITLAB_TOKEN);
+
+    const note = created.json().notes[0];
+    const write = await app.inject({
+      method: "PUT",
+      url: `/api/einnote/notes/${note.id}/content`,
+      headers: jsonHeaders(auth),
+      payload: { content: "alpha local\n", mirrorRev: note.mirrorRev },
+    });
+    expect(write.statusCode).toBe(200);
+    const before = Number(await git(f.dir, ["--git-dir", f.remote, "rev-list", "--count", "HEAD"]));
+    const sync = await app.inject({
+      method: "POST",
+      url: `/api/einnote/sources/${source.id}/sync`,
+      headers: auth,
+    });
+    expect(sync.statusCode).toBe(200);
+    expect(sync.json().result).toMatchObject({ status: "ok", committed: 1 });
+    expect(await git(f.dir, ["--git-dir", f.remote, "cat-file", "blob", "HEAD:notes/a.md"])).toBe(
+      "alpha local",
+    );
+    expect(Number(await git(f.dir, ["--git-dir", f.remote, "rev-list", "--count", "HEAD"]))).toBe(
+      before + 1,
+    );
+    expect(sync.body).not.toContain(GITLAB_TOKEN);
+  });
+
+  it("rejects missing backends, malformed input, missing projects and non-pushable branches (FR-015, FR-016)", async () => {
+    const f = await fileRemoteFixture({ "notes/a.md": "alpha\n" }, PROJECT_PATH);
+    const api = gitlabRestFixture(f.remotesUrl);
+    const { app, store, secrets, auth } = await testApp({
+      config: tempConfig(),
+      fetchImpl: api.fetchImpl,
+    });
+
+    expect((await createGitlabSource(app, auth)).statusCode).toBe(424);
+    expect((await createGitlabSource(app, auth, { projectPath: "group" })).statusCode).toBe(400);
+    expect(
+      (
+        await app.inject({
+          method: "POST",
+          url: "/api/einnote/sources",
+          headers: jsonHeaders(auth),
+          payload: { backend: "gitlab", owner: "group/sub", repo: "notes", branch: "main" },
+        })
+      ).statusCode,
+    ).toBe(400);
+
+    saveGitlabCredential(store, secrets, f.remotesUrl);
+    api.state.projectStatus = 404;
+    expect((await createGitlabSource(app, auth)).statusCode).toBe(404);
+    api.state.projectStatus = 200;
+    api.state.canPush = false;
+    const readOnly = await createGitlabSource(app, auth);
+    expect(readOnly.statusCode).toBe(422);
+    expect(readOnly.json().error).toBe("branch not pushable");
+    api.state.canPush = true;
+    api.state.branchStatus = 404;
+    expect((await createGitlabSource(app, auth)).statusCode).toBe(422);
+    expect(store.listEinnoteSources(TEST_USER.sub)).toEqual([]);
+  });
+
+  it("lets GitHub and GitLab sources coexist and blocks same-path duplicates across an instance switch (FR-020, FR-023)", async () => {
+    const githubRepo = await fileRemoteFixture({ "a.md": "github\n" }, "o/r");
+    const gitlabRepo = await fileRemoteFixture({ "a.md": "gitlab\n" }, "o/r");
+    const gitlabSecond = await fileRemoteFixture({ "a.md": "gitlab second\n" }, "o/r");
+    const api = gitlabRestFixture([gitlabRepo.remotesUrl, gitlabSecond.remotesUrl], "o/r");
+    const { app, store, secrets, auth } = await testApp({
+      config: tempConfig(),
+      fetchImpl: api.fetchImpl,
+    });
+    store.saveServiceCredential({
+      sub: TEST_USER.sub,
+      service: "github",
+      url: githubRepo.remotesUrl,
+      secretSealed: secrets.seal("github-test-token"),
+    });
+    saveGitlabCredential(store, secrets, gitlabRepo.remotesUrl);
+
+    const github = await app.inject({
+      method: "POST",
+      url: "/api/einnote/sources",
+      headers: jsonHeaders(auth),
+      payload: { owner: "o", repo: "r", branch: "main" },
+    });
+    expect(github.statusCode).toBe(201);
+    const gitlab = await createGitlabSource(app, auth, { projectPath: "o/r" });
+    expect(gitlab.statusCode).toBe(201);
+    expect(gitlab.json().source.backend).toBe("gitlab");
+    expect(store.listEinnoteSources(TEST_USER.sub).map((s) => s.backend).sort()).toEqual([
+      "github",
+      "gitlab",
+    ]);
+
+    saveGitlabCredential(store, secrets, gitlabSecond.remotesUrl);
+    const duplicate = await createGitlabSource(app, auth, { projectPath: "o/r" });
+    expect(duplicate.statusCode).toBe(409);
+    expect(store.listEinnoteSources(TEST_USER.sub)).toHaveLength(2);
+  });
+
+  it("keeps mismatching or retargeted GitLab sources unavailable while mirror content stays readable (FR-019, FR-022)", async () => {
+    const f = await fileRemoteFixture({ "notes/a.md": "alpha\n" }, PROJECT_PATH);
+    const other = await fileRemoteFixture({ "notes/a.md": "other\n" }, PROJECT_PATH);
+    const api = gitlabRestFixture([f.remotesUrl, other.remotesUrl]);
+    const { app, store, secrets, auth } = await testApp({
+      config: tempConfig(),
+      fetchImpl: api.fetchImpl,
+    });
+    saveGitlabCredential(store, secrets, f.remotesUrl);
+    const created = await createGitlabSource(app, auth, { paths: ["notes/a.md"] });
+    expect(created.statusCode).toBe(201);
+    const source = created.json().source;
+    const note = created.json().notes[0];
+
+    saveGitlabCredential(store, secrets, other.remotesUrl);
+    api.state.calls = [];
+    const tree = await app.inject({
+      method: "GET",
+      url: `/api/einnote/sources/${source.id}/tree`,
+      headers: auth,
+    });
+    expect(tree.statusCode).toBe(424);
+    expect(api.state.calls.some((url) => url.includes("/api/v4/projects/"))).toBe(false);
+    const sync = await app.inject({
+      method: "POST",
+      url: `/api/einnote/sources/${source.id}/sync`,
+      headers: auth,
+    });
+    expect(sync.json().result.status).toBe("error");
+    const read = await app.inject({
+      method: "GET",
+      url: `/api/einnote/notes/${note.id}`,
+      headers: auth,
+    });
+    expect(read.statusCode).toBe(200);
+    expect(read.json().note.mirrorContent).toBe("alpha\n");
+
+    saveGitlabCredential(store, secrets, f.remotesUrl);
+    api.state.projectId = 18;
+    const retargeted = await app.inject({
+      method: "GET",
+      url: `/api/einnote/sources/${source.id}/tree`,
+      headers: auth,
+    });
+    expect(retargeted.statusCode).toBe(424);
+    const retargetedSync = await app.inject({
+      method: "POST",
+      url: `/api/einnote/sources/${source.id}/sync`,
+      headers: auth,
+    });
+    expect(retargetedSync.json().result.status).toBe("error");
+  });
+
+  it("adopts GitLab templates through validation and reuses only the matching source (FR-021)", async () => {
+    const f = await fileRemoteFixture({ "notes/a.md": "alpha\n" }, PROJECT_PATH);
+    const api = gitlabRestFixture(f.remotesUrl);
+    const templates = JSON.stringify([
+      {
+        backend: "gitlab",
+        projectPath: PROJECT_PATH,
+        branch: "main",
+        paths: ["notes/a.md"],
+        label: "GitLab notes",
+      },
+    ]);
+    const { app, store, secrets, auth } = await testApp({
+      config: tempConfig({ MODULE_EINNOTE_TEMPLATES: templates }),
+      fetchImpl: api.fetchImpl,
+    });
+    saveGitlabCredential(store, secrets, f.remotesUrl);
+
+    const before = await app.inject({ method: "GET", url: "/api/einnote/sources", headers: auth });
+    expect(before.json().templates[0]).toMatchObject({
+      backend: "gitlab",
+      projectPath: PROJECT_PATH,
+      label: "GitLab notes",
+    });
+    const adopted = await app.inject({
+      method: "POST",
+      url: "/api/einnote/templates/0/adopt",
+      headers: auth,
+    });
+    expect(adopted.statusCode).toBe(200);
+    expect(adopted.json().source).toMatchObject({
+      backend: "gitlab",
+      owner: "group/sub",
+      repo: "notes",
+      instanceUrl: f.remotesUrl,
+    });
+    expect(adopted.json().notes).toHaveLength(1);
+
+    const again = await app.inject({
+      method: "POST",
+      url: "/api/einnote/templates/0/adopt",
+      headers: auth,
+    });
+    expect(again.statusCode).toBe(200);
+    expect(store.listEinnoteSources(TEST_USER.sub)).toHaveLength(1);
   });
 });

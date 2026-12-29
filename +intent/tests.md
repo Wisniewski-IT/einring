@@ -526,3 +526,12 @@
 - The WIT pre-commit hook scans the staged diff; `bash scripts/install-hooks.sh` installs it without overwriting a non-WIT-managed hook.
 - The GitHub `secret-scan` workflow runs the full-history scan on every push.
 - `.betterleaksignore` contains only reviewed commit-specific fingerprints for intentional local/test findings; raw scan reports are not committed.
+
+### A63 GitLab repository browsing and EinNote backend (spec: `+wit/specs/einring/gitlab/`)
+
+- GitLab connect verifies the PAT before sealing it and correctly discovers the canonical instance base for host-root instances, relative-URL installations and pasted project/group URLs; authentication failure maps to `401`, unreachable upstream to `502` (SC-001).
+- Pending GitLab todos remain listed with upstream links, feed EinHub and are available through the `gitlab_todos` EinChat tool (SC-002).
+- `GET /api/gitlab/projects` returns the caller's member projects with nested full paths and safe metadata; `GET /api/gitlab/branches?project=` returns branch name/default/push permission metadata; project and branch listings are bounded at 300 entries with visible truncation, and `gitlab_projects` returns safe project metadata or `not_connected` without exposing credentials (SC-003).
+- A GitLab-only user can select a project and pushable branch, register a Markdown note, edit it and synchronize it through the standard EinNote one-commit-per-source-run, non-force-push flow (SC-004).
+- GitHub-only, GitLab-only and mixed-backend users keep their expected EinNote behavior; credentials are never crossed between backends, and a GitLab source whose stored instance no longer matches the active connector remains read-only/unavailable (SC-005).
+- No GitLab token appears in API responses, clone URLs, repository config, stored errors or logs during connect, browse, source creation, sync success or failure paths (SC-006).

@@ -181,7 +181,7 @@ function nextcloudFlowFake(state: { finished: boolean }, capture: { code?: strin
     }
     if (url === POLL_URL) {
       return state.finished
-        ? json({ server: "https://cloud.test", loginName: "frodo", appPassword: "app-pw-secret" })
+        ? json({ server: "https://cloud.test", loginName: "frodo", appPassword: "your-password" })
         : new Response("", { status: 404 });
     }
     if (url === "https://cloud.test/ocs/v2.php/cloud/user") {
@@ -272,8 +272,8 @@ describe("nextcloud login flow", () => {
     });
     const stored = store.getCredential(TEST_USER.sub);
     expect(stored?.appPasswordSealed).toBeDefined();
-    expect(stored?.appPasswordSealed).not.toContain("app-pw-secret");
-    expect(JSON.stringify(res.json())).not.toContain("app-pw-secret");
+    expect(stored?.appPasswordSealed).not.toContain("your-password");
+    expect(JSON.stringify(res.json())).not.toContain("your-password");
 
     res = await app.inject({ method: "DELETE", url: "/api/nextcloud/connection", headers: auth });
     expect(res.statusCode).toBe(204);
@@ -380,7 +380,7 @@ describe("embedded login flow (anonymous)", () => {
     // No claim file was written; the credential landed on the flow poll directly.
     expect(capture.code).toBeUndefined();
     expect(store.getCredential("nc:frodo")?.appPasswordSealed).toBeDefined();
-    expect(JSON.stringify(body)).not.toContain("app-pw-secret");
+    expect(JSON.stringify(body)).not.toContain("your-password");
 
     const sessionAuth = { authorization: `Bearer ${body.sessionToken}` };
     res = await app.inject({ method: "GET", url: "/api/me", headers: sessionAuth });
@@ -424,7 +424,7 @@ describe("embedded login flow (anonymous)", () => {
     expect(body.status).toBe("connected");
     expect(body.sessionToken).toBeTruthy();
     // The app password never leaves the BFF — not in the session response either.
-    expect(JSON.stringify(body)).not.toContain("app-pw-secret");
+    expect(JSON.stringify(body)).not.toContain("your-password");
 
     const sessionAuth = { authorization: `Bearer ${body.sessionToken}` };
     res = await app.inject({ method: "GET", url: "/api/me", headers: sessionAuth });
@@ -1833,6 +1833,7 @@ describe("einchat", () => {
         "gotify_recent_messages",
         "gotify_applications",
         "gitlab_todos",
+        "gitlab_projects",
         "github_notifications",
         "authentik_status",
         "matrix_rooms",
@@ -1963,7 +1964,7 @@ describe("einchat", () => {
       { name: "yamtrack_search_media", module: "yamtrack", enabled: true },
       { name: "yamtrack_list_media", module: "yamtrack", enabled: true },
     ]);
-    expect(all.json().tools.length).toBe(32);
+    expect(all.json().tools.length).toBe(33);
     const put = await app.inject({
       method: "PUT",
       url: "/api/einchat/tools",
@@ -2229,12 +2230,12 @@ describe("connectors (audiobookshelf, navidrome, trek)", () => {
       method: "POST",
       url: "/api/navidrome/credentials",
       headers: auth,
-      payload: { username: "frodo", password: "ring-bearer", url: "https://nd.test" },
+      payload: { username: "frodo", password: "your-password", url: "https://nd.test" },
     });
     expect(conn.statusCode).toBe(200);
     expect(pingQuery).toContain("u=frodo");
     expect(pingQuery).toMatch(/t=[0-9a-f]{32}/); // md5 token, never the password
-    expect(pingQuery).not.toContain("ring-bearer");
+    expect(pingQuery).not.toContain("your-password");
   });
 
   it("trek: bearer key verify, list trips + details tools", async () => {
@@ -2539,7 +2540,7 @@ describe("email", () => {
       method: "POST",
       url: "/api/email/credentials",
       headers: auth,
-      payload: { username: "frodo", password: "wrong", url: "imap.test" },
+      payload: { username: "frodo", password: "your-password", url: "imap.test" },
     });
     expect(conn.statusCode).toBe(401);
     expect(store.getServiceCredential(TEST_USER.sub, "email")).toBeUndefined();
@@ -2847,7 +2848,7 @@ describe("email", () => {
       method: "POST",
       url: "/api/email/probe",
       headers: auth3,
-      payload: { username: "u", password: "wrong", url: "mail.test" },
+      payload: { username: "u", password: "your-password", url: "mail.test" },
     });
     expect(p3.statusCode).toBe(200);
     expect(p3.json().protocol).toBe("jmap");
@@ -2937,15 +2938,15 @@ describe("stalwart", () => {
       method: "POST",
       url: "/api/stalwart/credentials",
       headers: auth,
-      payload: { username: "admin", password: "secret", url: "https://stalwart.test" },
+      payload: { username: "admin", password: "your-password", url: "https://stalwart.test" },
     });
     expect(conn.statusCode).toBe(200);
     expect(conn.json()).toEqual({ connected: true, url: "https://stalwart.test" });
     expect(st.seen.find((s) => s.name === "session")?.auth).toBe(
-      `Basic ${Buffer.from("admin:secret").toString("base64")}`,
+      `Basic ${Buffer.from("admin:your-password").toString("base64")}`,
     );
     expect(store.getServiceCredential(TEST_USER.sub, "stalwart")?.secretSealed).not.toContain(
-      "secret",
+      "your-password",
     );
   });
 
@@ -3578,7 +3579,7 @@ describe("gitlab", () => {
       .json()
       .tools.filter((x: { module: string }) => x.module === "gitlab")
       .map((x: { name: string }) => x.name);
-    expect(t).toEqual(["gitlab_todos"]);
+    expect(t).toEqual(["gitlab_todos", "gitlab_projects"]);
   });
 });
 
@@ -4482,7 +4483,7 @@ describe("matrix", () => {
       method: "POST",
       url: "/api/matrix/credentials",
       headers: auth,
-      payload: { username: "frodo", password: "wrong", url: HS },
+      payload: { username: "frodo", password: "your-password", url: HS },
     });
     expect(res.statusCode).toBe(401);
     expect(store.getServiceCredential(TEST_USER.sub, "matrix")).toBeUndefined();
@@ -4932,7 +4933,7 @@ ${bodies}</d:multistatus>`;
     expect(toolMsg?.tool_call_id).toBe("call-1");
     expect(toolMsg?.content).toContain("Ulrike Kaiser");
     expect(toolMsg?.content).toContain("+49 30 123");
-    expect(toolMsg?.content).not.toContain("app-pw-secret");
+    expect(toolMsg?.content).not.toContain("your-password");
   });
 });
 
@@ -5073,7 +5074,7 @@ describe("module framework", () => {
         { id: "trek", version: "0.1.0", requires: [] },
         { id: "email", version: "0.1.0", requires: [] },
         { id: "gotify", version: "0.1.0", requires: [] },
-        { id: "gitlab", version: "0.1.0", requires: [] },
+        { id: "gitlab", version: "0.2.0", requires: [] },
         { id: "github", version: "0.1.0", requires: [] },
         { id: "authentik", version: "0.1.0", requires: [] },
         { id: "nextcloud", version: "0.1.0", requires: ["nextcloud"] },
@@ -5088,9 +5089,9 @@ describe("module framework", () => {
         { id: "itsaplan", version: "0.1.0", requires: [] },
         { id: "eintime", version: "0.1.0", requires: [] },
         { id: "einpill", version: "0.6.0", requires: [] },
-        { id: "einnote", version: "0.2.0", requires: ["github"] },
+        { id: "einnote", version: "0.3.0", requires: [] },
       ],
-      requiredServices: ["github", "nextcloud"],
+      requiredServices: ["nextcloud"],
     });
   });
 

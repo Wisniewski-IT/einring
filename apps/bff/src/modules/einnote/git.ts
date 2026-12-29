@@ -71,6 +71,8 @@ export async function runGit(args: string[], opts: GitRunOptions = {}): Promise<
 export interface GitAuth {
   webUrl: string;
   token: string;
+  /** False disables Git transport redirect following for identity-sensitive backends. */
+  followRedirects?: boolean;
 }
 
 export interface TreeEntry {
@@ -82,13 +84,18 @@ export interface TreeEntry {
 function authEnv(auth: GitAuth): NodeJS.ProcessEnv {
   const base = auth.webUrl.replace(/\/+$/, "");
   const header = `Authorization: Basic ${Buffer.from(`x-access-token:${auth.token}`).toString("base64")}`;
-  return {
-    GIT_CONFIG_COUNT: "2",
+  const env: NodeJS.ProcessEnv = {
+    GIT_CONFIG_COUNT: auth.followRedirects === false ? "3" : "2",
     GIT_CONFIG_KEY_0: `http.${base}/.extraheader`,
     GIT_CONFIG_VALUE_0: header,
     GIT_CONFIG_KEY_1: "credential.helper",
     GIT_CONFIG_VALUE_1: "",
   };
+  if (auth.followRedirects === false) {
+    env.GIT_CONFIG_KEY_2 = "http.followRedirects";
+    env.GIT_CONFIG_VALUE_2 = "false";
+  }
+  return env;
 }
 
 /** Git operations for one user-owned bare cache. The remote URL never contains credentials. */
@@ -101,14 +108,22 @@ export class EinGit {
     readonly timeoutMs = 20_000,
   ) {}
 
-  static repoUrl(webUrl: string, owner: string, repo: string): string {
-    // http(s) instance URLs are host-root only — a pasted profile or repository
-    // path must not leak into the clone URL. Non-http(s) bases (file:// test
-    // fixtures) are used as-is.
+  static repoUrl(
+    webUrl: string,
+    owner: string,
+    repo: string,
+    opts: { preserveInstancePath?: boolean } = {},
+  ): string {
+    // GitHub instance URLs are host-root only — a pasted profile or repository
+    // path must not leak into the clone URL. GitLab may legitimately live under
+    // a relative instance path, which callers opt into preserving after instance
+    // discovery. Non-http(s) bases (file:// test fixtures) are used as-is.
     let base = webUrl.replace(/\/+$/, "");
     try {
       const u = new URL(webUrl);
-      if (u.protocol === "http:" || u.protocol === "https:") base = u.origin;
+      if ((u.protocol === "http:" || u.protocol === "https:") && !opts.preserveInstancePath) {
+        base = u.origin;
+      }
     } catch {
       // keep the raw base
     }

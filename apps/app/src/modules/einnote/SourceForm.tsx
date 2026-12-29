@@ -11,12 +11,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useEinnoteBranches, useEinnoteRepos } from "~/api/hooks";
+import type { EinnoteSourceCreateInput } from "~/api/types";
+import { GitLabProjectBranchPicker } from "~/components/GitLabProjectBranchPicker";
 
 export function SourceForm({
+  backend,
   onSubmit,
   pending,
 }: {
-  onSubmit: (input: { owner: string; repo: string; branch: string }) => void;
+  backend: "github" | "gitlab";
+  onSubmit: (input: EinnoteSourceCreateInput) => void;
   pending: boolean;
 }) {
   const { t } = useTranslation();
@@ -42,13 +46,33 @@ export function SourceForm({
   ];
   const effectiveBranch = pickedBranch ?? selectedRepo?.defaultBranch ?? null;
 
+  if (backend === "gitlab") {
+    return (
+      <div className="stack">
+        <strong>{t("modules.einnote.gitlabSource")}</strong>
+        <GitLabProjectBranchPicker
+          pushableOnly
+          actionLabel={t("modules.einnote.addSource")}
+          actionPending={pending}
+          onAction={(selection) =>
+            onSubmit({
+              backend: "gitlab",
+              projectPath: selection.project.pathWithNamespace,
+              branch: selection.branch,
+            })
+          }
+        />
+      </div>
+    );
+  }
+
   if (manual) {
     return (
       <form
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit({ owner: owner.trim(), repo: repo.trim(), branch: branch.trim() });
+          onSubmit({ backend: "github", owner: owner.trim(), repo: repo.trim(), branch: branch.trim() });
         }}
       >
         <Label htmlFor={`${id}-owner`} className="sr-only">
@@ -95,6 +119,7 @@ export function SourceForm({
         e.preventDefault();
         if (!selectedRepo || !effectiveBranch) return;
         onSubmit({
+          backend: "github",
           owner: selectedRepo.owner,
           repo: selectedRepo.name,
           branch: effectiveBranch,

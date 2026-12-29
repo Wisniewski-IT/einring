@@ -1,6 +1,6 @@
 {
   "nav": "GitLab",
-  "intro": "Verbinde GitLab, damit deine offenen Aufgaben (Zuweisungen, Erwähnungen, Reviews, fehlgeschlagene Pipelines) in EinHub und hier erscheinen. Erstelle ein persönliches Zugriffstoken in GitLab unter Einstellungen → Zugriff → Persönlicher Zugriffstoken → Legacy-Token (Scope: read_api). Nur die Server-Domain wird benötigt — kein Benutzername.",
+  "intro": "Verbinde GitLab, damit deine offenen Aufgaben (Zuweisungen, Erwähnungen, Reviews, fehlgeschlagene Pipelines) in EinHub und hier erscheinen und Projekte für EinNote durchsucht werden können. Gib die GitLab-Hostwurzel oder die Instanzbasis mit relativem Pfad ein (zum Beispiel https://gitlab.example.com oder https://example.com/gitlab). Erstelle ein persönliches Zugriffstoken mit den Scopes read_api und write_repository; der umfassendere api-Scope funktioniert ebenfalls, ist aber nicht erforderlich. Nur die Serveradresse wird benötigt — kein Benutzername.",
   "apiKey": "Persönliches Zugriffstoken",
   "apiKeyPlaceholder": "glpat-…",
   "url": "GitLab-URL",
@@ -13,5 +13,21 @@
   "hint": "Neue GitLab-Aufgaben erscheinen jetzt in EinHub und EinChat kann sie auflisten.",
   "invalidKey": "GitLab hat dieses Token abgelehnt.",
   "error": "GitLab-Anfrage fehlgeschlagen ({{status}}).",
-  "empty": "Keine offenen Aufgaben — alles erledigt."
+  "empty": "Keine offenen Aufgaben — alles erledigt.",
+  "browserTitle": "Repository-Browser",
+  "browserIntro": "Wähle eines deiner GitLab-Projekte, um seine Branches anzuzeigen. Verschachtelte Gruppenpfade werden unterstützt.",
+  "todosTitle": "Offene Aufgaben",
+  "selectProject": "Projekt auswählen",
+  "selectBranch": "Branch auswählen",
+  "choose": "Auswählen",
+  "defaultBranchBadge": "Standard",
+  "pushBadge": "schreibbar",
+  "readOnlyBadge": "schreibgeschützt",
+  "browserError": "GitLab-Projekte oder Branches konnten nicht geladen werden.",
+  "projectsEmpty": "Für dieses Token wurden keine GitLab-Projekte gefunden.",
+  "branchesEmpty": "Dieses Projekt hat keine Branches.",
+  "noPushableBranches": "Für dieses Projekt wurden keine schreibbaren Branches gefunden.",
+  "browserTruncated": "Die Liste ist nach 300 Einträgen abgeschnitten.",
+  "defaultBranch": "Standard-Branch: {{branch}}",
+  "openProject": "Projekt öffnen"
 }

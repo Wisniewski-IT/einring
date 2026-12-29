@@ -5,6 +5,7 @@ import { ApiError } from "~/api/client";
 import { useConnectorDisconnect, useConnectorStatus, useGitLabTodos } from "~/api/hooks";
 import type { GitLabTodo } from "~/api/types";
 import { ConnectorPage } from "~/components/ConnectorPage";
+import { GitLabProjectBranchPicker } from "~/components/GitLabProjectBranchPicker";
 
 /** One pending todo — clicking opens the upstream target (MR, issue, pipeline). */
 function TodoRow({ todo }: { todo: GitLabTodo }) {
@@ -58,6 +59,12 @@ export function GitLabPage() {
             : t("modules.gitlab.disconnect")}
         </Button>
       </div>
+      <section className="stack">
+        <h3 className="text-base">{t("modules.gitlab.browserTitle")}</h3>
+        <p className="muted">{t("modules.gitlab.browserIntro")}</p>
+        <GitLabProjectBranchPicker enabled={connected} />
+      </section>
+      <h3 className="text-base">{t("modules.gitlab.todosTitle")}</h3>
       {todos.isPending && <p className="muted">{t("common.loading")}</p>}
       {todos.isError && (
         <div className="alert alert--danger">

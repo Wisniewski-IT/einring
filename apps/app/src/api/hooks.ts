@@ -30,6 +30,7 @@ import type {
   EinnoteNoteResponse,
   EinnoteNotesResponse,
   EinnoteReposResponse,
+  EinnoteSourceCreateInput,
   EinnoteSourcesResponse,
   EinnoteSyncAllResponse,
   EinnoteSyncResponse,
@@ -50,6 +51,8 @@ import type {
   EmailList,
   EmailMessage,
   GitHubNotifications,
+  GitLabBranchesResponse,
+  GitLabProjectsResponse,
   GitLabTodos,
   GotifyApplication,
   GotifyApplications,
@@ -155,6 +158,8 @@ export const keys = {
   einpillMedications: (includeArchived: boolean) =>
     ["einpill", "medications", includeArchived] as const,
   gitlabTodos: ["gitlab", "todos"] as const,
+  gitlabProjects: ["gitlab", "projects"] as const,
+  gitlabBranches: (project: string) => ["gitlab", "branches", project] as const,
   itsaplanBoards: ["itsaplan", "boards"] as const,
   itsaplanTickets: ["itsaplan", "tickets"] as const,
   eintimeTimer: ["eintime", "timer"] as const,
@@ -989,6 +994,28 @@ export function useGitLabTodos(enabled = true) {
 }
 
 /** The caller's itsaplan boards — projects they are a member of. */
+export function useGitLabProjects(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.gitlabProjects,
+    queryFn: ({ signal }) => api.get<GitLabProjectsResponse>("/gitlab/projects", signal),
+    enabled,
+  });
+}
+
+export function useGitLabBranches(projectPath: string | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.gitlabBranches(projectPath ?? ""),
+    queryFn: ({ signal }) =>
+      api.get<GitLabBranchesResponse>(
+        `/gitlab/branches?project=${encodeURIComponent(projectPath ?? "")}`,
+        signal,
+      ),
+    enabled: projectPath !== null,
+  });
+}
+
 export function useItsaplanBoards(enabled = true) {
   const api = useApi();
   return useQuery({
@@ -2480,7 +2507,7 @@ export function useEinnoteMutations() {
   };
   return {
     createSource: useMutation({
-      mutationFn: (input: { owner: string; repo: string; branch: string; paths?: string[] }) =>
+      mutationFn: (input: EinnoteSourceCreateInput) =>
         api.post<EinnoteNoteResponse & { source: unknown; invalidPaths?: unknown[] }>(
           "/einnote/sources",
           input,
