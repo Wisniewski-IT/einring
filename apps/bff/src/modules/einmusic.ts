@@ -16,7 +16,7 @@ function mediaDir(ctx: AppContext): string {
 const trackFile = (ctx: AppContext, id: number) => resolve(mediaDir(ctx), `${id}.mp3`);
 
 /** "Artist - Title.mp3" → {artist, title}; falls back to the bare filename as title. */
-export function parseTrackName(fileName: string): { title: string; artist: string | null } {
+function parseTrackName(fileName: string): { title: string; artist: string | null } {
   const base = (fileName.replaceAll("\\", "/").split("/").at(-1) ?? "")
     .replace(/\.mp3$/i, "")
     .trim()

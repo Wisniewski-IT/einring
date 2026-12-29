@@ -32,7 +32,7 @@ const LIST_LIMIT = 5;
  * (unchanged default). JMAP: `jmap://host` (→ `https://`) or `http(s)://`.
  * The stored scheme picks the backend (D58).
  */
-export function parseMailUrl(raw: unknown): string | null {
+function parseMailUrl(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw.trim()) return null;
   const s = raw.trim();
   const http = /^jmap:\/\//i.test(s)
@@ -100,7 +100,7 @@ interface MailAccount extends MailCred {
 }
 
 /** Stable account id from login + host — re-adding the same account overwrites (update path). */
-export function accountSlug(username: string, url: string): string {
+function accountSlug(username: string, url: string): string {
   const host = new URL(url).hostname;
   return `${username}@${host}`
     .toLowerCase()

@@ -73,12 +73,12 @@ const ncFor = (ctx: AppContext, sub: string): AuthenticatedNextcloud | null => {
     : null;
 };
 
-export interface AufmassApplication {
+interface AufmassApplication {
   name: string;
   nodes: { type: NodeType; id: number; title: string }[];
 }
 
-export interface AufmassColumn {
+interface AufmassColumn {
   id: number;
   title: string;
   type: string;

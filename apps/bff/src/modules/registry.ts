@@ -43,7 +43,7 @@ const appOnlyModuleIds = new Set(["pdf"]);
 const deactivatedModuleIds = new Set(["passman"]);
 
 /** All modules known to the BFF. App-only modules (no backend part) don't appear here. */
-export const bffModules: BffModule[] = [
+const bffModules: BffModule[] = [
   einhubModule,
   tablesModule,
   aufmassModule,

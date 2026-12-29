@@ -7,13 +7,13 @@ export interface EinpillRevisionInput {
   createdAt?: string;
 }
 
-export interface EinpillPauseInput {
+interface EinpillPauseInput {
   startDate: string;
   /** Null while the pause is still open. */
   endDate: string | null;
 }
 
-export interface EinpillPackageInput {
+interface EinpillPackageInput {
   id: string;
   addedDate: string;
   remainingPills?: number | null;
@@ -259,7 +259,7 @@ function consumptionMilliRational(
  * revision and pause segments. Returns Infinity while an open pause makes
  * exhaustion indefinite.
  */
-export function exhaustionAfter(
+function exhaustionAfter(
   startDay: number,
   quantityMilli: number,
   revisionInput: EinpillRevisionInput[],

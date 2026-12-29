@@ -12,7 +12,7 @@ export interface NextcloudCredential {
   appPasswordSealed: string;
 }
 
-export interface PendingLoginFlow {
+interface PendingLoginFlow {
   sub: string;
   pollToken: string;
   pollEndpoint: string;
@@ -31,7 +31,7 @@ export interface PendingLoginFlow {
 }
 
 /** A mirrored Collectives page. `path` is relative to the Collectives root ("Handbook/Intro.md"). */
-export interface WikiPageRow {
+interface WikiPageRow {
   sub: string;
   path: string;
   title: string;
@@ -42,7 +42,7 @@ export interface WikiPageRow {
 }
 
 /** An embedded chunk of a mirrored wiki page (RAG index, D39). `embedding` is a Float32 blob. */
-export type WikiChunkRow = {
+type WikiChunkRow = {
   sub: string;
   path: string;
   chunkIdx: number;
@@ -70,7 +70,7 @@ export type CsvRowRow = {
 };
 
 /** A per-user credential for an external service connector (D41) — `service` is the module id. */
-export interface ServiceCredential {
+interface ServiceCredential {
   sub: string;
   service: string;
   url: string | null;
@@ -93,7 +93,7 @@ export interface NotificationRow {
 }
 
 /** An uploaded MP3's metadata — audio bytes live under DATA_DIR/einmusic/<id>.mp3 (D48). */
-export interface MusicTrackRow {
+interface MusicTrackRow {
   id: number;
   sub: string;
   title: string;
@@ -116,7 +116,7 @@ export interface MusicdlJobRow {
   finishedAt: string | null;
 }
 
-export interface MusicPlaylistRow {
+interface MusicPlaylistRow {
   id: number;
   sub: string;
   name: string;
@@ -156,13 +156,13 @@ export interface TimeEntryPatch {
   billable?: number;
 }
 
-export interface TimeTagRow {
+interface TimeTagRow {
   id: string;
   sub: string;
   name: string;
 }
 
-export interface McpTokenRow {
+interface McpTokenRow {
   sub: string;
   tokenHash: string;
   label: string;
@@ -183,7 +183,7 @@ export interface EinpillMedicationRow {
 }
 
 /** Effective-dated EinPill dosage/package-format values. */
-export interface EinpillRevisionRow {
+interface EinpillRevisionRow {
   id: string;
   sub: string;
   medicationId: string;
@@ -196,7 +196,7 @@ export interface EinpillRevisionRow {
 }
 
 /** One package added to an EinPill medication; null remainingPills means a full package. */
-export interface EinpillPackageRow {
+interface EinpillPackageRow {
   id: string;
   sub: string;
   medicationId: string;
@@ -207,7 +207,7 @@ export interface EinpillPackageRow {
 }
 
 /** One pause period for an EinPill package; null endDate means currently paused. */
-export interface EinpillPackagePauseRow {
+interface EinpillPackagePauseRow {
   id: string;
   sub: string;
   medicationId: string;
@@ -218,7 +218,7 @@ export interface EinpillPackagePauseRow {
   updatedAt: string;
 }
 
-export interface EinpillMedicationPatch {
+interface EinpillMedicationPatch {
   name?: string;
   archived?: number;
   cycleDays?: number | null;
@@ -265,7 +265,7 @@ export interface EinnoteNoteRow {
   createdAt: string;
   updatedAt: string;
 }
-export interface EinnoteConflictRow {
+interface EinnoteConflictRow {
   id: string;
   sub: string;
   noteId: string;

@@ -1,7 +1,7 @@
 import type { AppContext } from "../app.js";
 import type { ChatTool } from "./types.js";
 
-export interface CollectedTool {
+interface CollectedTool {
   module: string;
   tool: ChatTool;
 }

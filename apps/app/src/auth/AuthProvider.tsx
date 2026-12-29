@@ -20,7 +20,7 @@ export interface AuthUser {
   email?: string;
 }
 
-export interface AuthState {
+interface AuthState {
   user: AuthUser | null;
   loading: boolean;
   login: (returnTo?: string) => Promise<void>;

@@ -4,7 +4,7 @@ import type { AppContext } from "../../app.js";
 import type { MailCred, MailMessage, MailResult, MailSummary } from "./types.js";
 
 /** Minimal IMAP surface the module needs — injectable for tests via ctx.imapOpen. */
-export interface ImapEnvelope {
+interface ImapEnvelope {
   uid: number;
   envelope?: {
     subject?: string;
@@ -12,12 +12,12 @@ export interface ImapEnvelope {
     from?: { name?: string; address?: string }[];
   };
 }
-export interface ImapMailbox {
+interface ImapMailbox {
   path: string;
   /** RFC 6154 special-use attribute, e.g. "\\Trash". */
   specialUse?: string;
 }
-export interface ImapLike {
+interface ImapLike {
   mailbox: { exists: number } | false;
   connect(): Promise<void>;
   logout(): Promise<void>;

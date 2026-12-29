@@ -20,7 +20,7 @@ interface SubsonicResponse<T> {
   "subsonic-response": { status: "ok" | "failed"; error?: { code: number; message: string } } & T;
 }
 
-export interface NavidromeSecret {
+interface NavidromeSecret {
   username: string;
   password: string;
 }

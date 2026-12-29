@@ -1,6 +1,6 @@
 import { computeProtectedBlocks } from "./protectedBlocks";
 
-export interface SpeechBlock {
+interface SpeechBlock {
   /** Ordinal among speech blocks in reading order. */
   index: number;
   kind: "heading" | "paragraph" | "list" | "blockquote";

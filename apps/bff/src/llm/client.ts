@@ -19,13 +19,13 @@ export interface ChatMessage {
   tool_call_id?: string;
 }
 
-export interface ToolCallRequest {
+interface ToolCallRequest {
   id: string;
   name: string;
   arguments: Record<string, unknown>;
 }
 
-export interface ChatToolsResult {
+interface ChatToolsResult {
   /** The assistant message verbatim — append it to history before tool results. */
   message: ChatMessage;
   content: string | null;

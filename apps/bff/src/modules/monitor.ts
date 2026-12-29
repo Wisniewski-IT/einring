@@ -20,7 +20,7 @@ export interface ServerHealth {
   apps: { installed: number | null; updatesAvailable: number | null };
 }
 
-export function toServerHealth(d: ServerInfoData): ServerHealth {
+function toServerHealth(d: ServerInfoData): ServerHealth {
   const db = d.server?.database;
   return {
     version: d.nextcloud?.system?.version ?? null,

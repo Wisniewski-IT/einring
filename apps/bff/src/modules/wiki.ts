@@ -56,7 +56,7 @@ export interface WikiAskResult {
 const CHUNK_MAX_CHARS = 1800;
 
 /** Splits markdown into ≤maxChars chunks: heading sections pack until the limit, oversized ones split on paragraph/line/space boundaries. */
-export function chunkMarkdown(content: string, maxChars = CHUNK_MAX_CHARS): string[] {
+function chunkMarkdown(content: string, maxChars = CHUNK_MAX_CHARS): string[] {
   const sections = content.split(/(?=^#{1,6} )/m);
   const out: string[] = [];
   let current = "";
@@ -120,7 +120,7 @@ const ASK_SYSTEM_PROMPT = [
 const EMBED_BATCH = 32;
 
 /** "Handbook/Onboarding.md" → collective "Handbook", title "Onboarding". */
-export function metaFromPath(path: string): { collective: string; title: string } {
+function metaFromPath(path: string): { collective: string; title: string } {
   const segments = path.split("/");
   const file = segments.at(-1) ?? path;
   return {
@@ -137,7 +137,7 @@ interface SourceFile {
 }
 
 /** A wiki content source: lists markdown files and reads them. */
-export interface WikiSource {
+interface WikiSource {
   list(): Promise<SourceFile[]>;
   read(relPath: string): Promise<string>;
 }
@@ -207,7 +207,7 @@ function davSource(nc: AuthenticatedNextcloud, defaultRoot: string): WikiSource 
  * Local directory as a single collective named after the directory — dev seeding
  * (`MODULE_WIKI_SOURCE_DIR`). Dot-dirs (`.obsidian`, `.templates`) are skipped.
  */
-export function fsSource(root: string): WikiSource {
+function fsSource(root: string): WikiSource {
   const collective = basename(root);
   return {
     async list() {
@@ -236,7 +236,7 @@ export function fsSource(root: string): WikiSource {
 }
 
 /** Mirrors a source's markdown files into the store: upsert changed, prune deleted. */
-export async function syncWiki(
+async function syncWiki(
   source: WikiSource,
   ctx: Pick<AppContext, "store">,
   sub: string,

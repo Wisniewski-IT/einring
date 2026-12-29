@@ -13,7 +13,7 @@ const SEARCHABLE_TYPES = new Set([
 
 const MAX_LIMIT = 1000;
 
-export interface BrowseOptions {
+interface BrowseOptions {
   /** Free-text filter across searchable columns (ILIKE). */
   q?: string;
   /** Column name to sort by — must exist; defaults to first pk column, else first column. */
@@ -25,7 +25,7 @@ export interface BrowseOptions {
   maxLimit: number;
 }
 
-export interface BrowseResult {
+interface BrowseResult {
   columns: PgColumn[];
   rows: Record<string, unknown>[];
   total: number;
@@ -39,7 +39,7 @@ function escapeLike(s: string): string {
 }
 
 /** Row values as JSON-safe data: bytea becomes `\x<hex>`, internals become null. */
-export function serializeRow(
+function serializeRow(
   row: Record<string, unknown>,
   internal: ReadonlySet<string>,
 ): Record<string, unknown> {

@@ -87,7 +87,7 @@ const schema = z.object({
 });
 
 /** A named theme: einring CSS variable maps per color scheme. */
-export interface ThemeVars {
+interface ThemeVars {
   light?: Record<string, string>;
   dark?: Record<string, string>;
 }

@@ -45,7 +45,7 @@ const vcardEscape = (s: string) =>
 const vcardUnescape = (s: string) =>
   s.replace(/\\n/gi, "\n").replace(/\\,/g, ",").replace(/\\;/g, ";").replace(/\\\\/g, "\\");
 
-export interface ParsedContact {
+interface ParsedContact {
   href: string;
   etag: string | null;
   uid: string | null;
@@ -56,7 +56,7 @@ export interface ParsedContact {
   vcard: string;
 }
 
-export function parseVcard(href: string, etag: string | null, vcard: string): ParsedContact {
+function parseVcard(href: string, etag: string | null, vcard: string): ParsedContact {
   const emails: string[] = [];
   const tels: string[] = [];
   let fn = "";
@@ -76,7 +76,7 @@ export function parseVcard(href: string, etag: string | null, vcard: string): Pa
 
 const uid = () => `einring-${randomBytes(8).toString("hex")}`;
 
-export function buildVcard(c: {
+function buildVcard(c: {
   uid: string;
   fn: string;
   emails: string[];
@@ -100,7 +100,7 @@ export function buildVcard(c: {
 
 // -- iCalendar VEVENT ----------------------------------------------------------
 
-export interface ParsedEvent {
+interface ParsedEvent {
   href: string;
   etag: string | null;
   uid: string | null;
@@ -127,7 +127,7 @@ const inputToIcs = (v: string) => {
   return m[4] ? `${m[1]}${m[2]}${m[3]}T${m[4]}${m[5]}${m[6] ?? "00"}Z` : `${m[1]}${m[2]}${m[3]}`;
 };
 
-export function parseVevent(href: string, etag: string | null, ics: string): ParsedEvent | null {
+function parseVevent(href: string, etag: string | null, ics: string): ParsedEvent | null {
   const lines = unfold(ics);
   const start = lines.indexOf("BEGIN:VEVENT");
   const end = lines.indexOf("END:VEVENT");
@@ -155,7 +155,7 @@ export function parseVevent(href: string, etag: string | null, ics: string): Par
   };
 }
 
-export function buildIcs(e: {
+function buildIcs(e: {
   uid: string;
   summary: string;
   description?: string;

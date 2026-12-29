@@ -11,7 +11,7 @@ function knownIds(ctx: AppContext): Set<string> {
   return new Set(ctx.modules.map(({ module }) => module.id));
 }
 
-export function disabledModules(ctx: AppContext, sub: string): Set<string> {
+function disabledModules(ctx: AppContext, sub: string): Set<string> {
   const raw = ctx.store.getModuleSettings(sub, "settings");
   if (!raw) return new Set();
   try {

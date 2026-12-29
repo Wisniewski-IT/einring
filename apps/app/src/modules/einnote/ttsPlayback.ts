@@ -1,4 +1,4 @@
-export type PlaybackState = "idle" | "loading" | "playing" | "paused" | "error";
+type PlaybackState = "idle" | "loading" | "playing" | "paused" | "error";
 
 export interface PlaybackSnapshot {
   state: PlaybackState;
@@ -19,7 +19,7 @@ export interface AudioLike {
   pause(): void;
 }
 
-export interface TtsPlaybackOptions {
+interface TtsPlaybackOptions {
   /** Fetches synthesized audio for one block of text. */
   fetchAudio: (text: string) => Promise<Blob>;
   /** Audio element factory — defaults to the platform `Audio`. */

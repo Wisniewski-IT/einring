@@ -5,7 +5,7 @@
  * semantics — minutes to add to local time to get UTC (Berlin UTC+1 → -60).
  */
 
-export interface Segmentable {
+interface Segmentable {
   id: string;
   start: string;
   end: string | null;
@@ -23,12 +23,12 @@ export interface DaySegment<T extends Segmentable> {
 }
 
 /** Local day key for a UTC instant. */
-export function segmentDayKey(utcMs: number, tzOffsetMin: number): string {
+function segmentDayKey(utcMs: number, tzOffsetMin: number): string {
   return new Date(utcMs - tzOffsetMin * 60_000).toISOString().slice(0, 10);
 }
 
 /** UTC instant of local midnight starting `day` (`YYYY-MM-DD`). */
-export function segmentDayStartMs(day: string, tzOffsetMin: number): number {
+function segmentDayStartMs(day: string, tzOffsetMin: number): number {
   return Date.parse(`${day}T00:00:00Z`) + tzOffsetMin * 60_000;
 }
 

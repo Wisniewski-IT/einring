@@ -194,7 +194,7 @@ function instanceCandidates(input: string): string[] {
  * same-host bases, never follows redirects, and stores only the canonical
  * instance base whose `/api/v4/user` accepts the PAT.
  */
-export async function resolveGitLabInstance(
+async function resolveGitLabInstance(
   fetchImpl: Fetch,
   raw: unknown,
   token: string,
@@ -234,7 +234,7 @@ async function listTodos(ctx: AppContext, sub: string, limit: number) {
   return { todos: (res.body ?? []).map(mapTodo) };
 }
 
-export async function listProjects(ctx: AppContext, sub: string) {
+async function listProjects(ctx: AppContext, sub: string) {
   const cred = credFor(ctx, sub);
   if (!cred) return { notConnected: true as const };
   const projects: GitLabProject[] = [];
@@ -315,7 +315,7 @@ export async function branchByName(
   }
 }
 
-export async function listBranches(
+async function listBranches(
   ctx: AppContext,
   sub: string,
   projectPath: string,

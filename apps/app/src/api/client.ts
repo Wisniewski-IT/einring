@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-export type TokenProvider = () => Promise<string | null>;
+type TokenProvider = () => Promise<string | null>;
 
 export function createApi(getToken: TokenProvider) {
   async function request<T>(

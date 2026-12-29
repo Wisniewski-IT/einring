@@ -16,7 +16,7 @@ export interface PgTableRef {
   name: string;
 }
 
-export interface PgTableInfo extends PgTableRef {
+interface PgTableInfo extends PgTableRef {
   kind: "table" | "view" | "materialized view";
   /** Planner row estimate (pg_class.reltuples) — cheap, not exact. */
   rowEstimate: number;

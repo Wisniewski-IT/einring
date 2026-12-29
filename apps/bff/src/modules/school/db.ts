@@ -10,13 +10,8 @@ import { DatabaseSync } from "node:sqlite";
  */
 
 export type Role = "admin" | "teacher" | "parent" | "student";
-export type PersonKind = "student" | "guardian" | "teacher" | "staff";
-export type Attendance = "attended" | "absent_excused" | "absent_unexcused" | "cancelled";
-export type LessonStatus =
-  | "scheduled"
-  | "cancelled_school"
-  | "cancelled_teacher"
-  | "cancelled_parent";
+type PersonKind = "student" | "guardian" | "teacher" | "staff";
+type LessonStatus = "scheduled" | "cancelled_school" | "cancelled_teacher" | "cancelled_parent";
 
 export interface SchoolUser {
   sub: string;
@@ -50,20 +45,6 @@ export interface Household {
   iban: string | null;
   discountPct: number;
   notes: string | null;
-}
-
-export interface HouseholdMember {
-  householdId: string;
-  personId: string;
-  relation: "guardian" | "student";
-}
-
-export interface LessonType {
-  id: string;
-  name: string;
-  durationMin: number;
-  defaultRateCents: number;
-  active: number;
 }
 
 export interface Series {
@@ -102,55 +83,6 @@ export interface Lesson {
   updatedAt: string;
 }
 
-export interface LessonStudent {
-  lessonId: string;
-  studentId: string;
-  attendance: Attendance | null;
-  privateNote: string | null;
-  publicNote: string | null;
-  practice: string | null;
-  markedBySub: string | null;
-  markedAt: string | null;
-}
-
-export interface MakeupRequest {
-  id: string;
-  studentId: string;
-  lessonId: string;
-  requestedBySub: string;
-  status: "open" | "scheduled" | "declined" | "done";
-  note: string | null;
-  makeupLessonId: string | null;
-  createdAt: string;
-}
-
-export interface Holiday {
-  id: string;
-  name: string;
-  startDate: string;
-  endDate: string;
-  kind: "holiday" | "closure";
-}
-
-export interface Availability {
-  id: string;
-  teacherId: string;
-  weekday: number;
-  startTime: string;
-  endTime: string;
-  validFrom: string;
-  validUntil: string | null;
-}
-
-export interface TeacherAbsence {
-  id: string;
-  teacherId: string;
-  startDate: string;
-  endDate: string;
-  kind: "vacation" | "sick" | "other";
-  note: string | null;
-}
-
 export interface Instrument {
   id: string;
   name: string;
@@ -159,18 +91,6 @@ export interface Instrument {
   condition: string | null;
   status: "available" | "rented" | "maintenance" | "retired";
   monthlyRateCents: number;
-  notes: string | null;
-  createdAt: string;
-}
-
-export interface Rental {
-  id: string;
-  instrumentId: string;
-  studentId: string;
-  startDate: string;
-  endDate: string | null;
-  monthlyRateCents: number;
-  status: "active" | "returned";
   notes: string | null;
   createdAt: string;
 }
@@ -189,26 +109,6 @@ export interface Invoice {
   updatedAt: string;
 }
 
-export interface InvoiceLine {
-  id: string;
-  invoiceId: string;
-  kind: "flat" | "lesson" | "rental" | "discount" | "adjustment";
-  label: string;
-  qty: number;
-  unitCents: number;
-  amountCents: number;
-  refId: string | null;
-}
-
-export interface Payment {
-  id: string;
-  invoiceId: string;
-  paidAt: string;
-  amountCents: number;
-  method: string | null;
-  note: string | null;
-}
-
 export interface Thread {
   id: string;
   kind: "direct" | "announcement";
@@ -224,16 +124,6 @@ export interface Message {
   senderSub: string;
   body: string;
   createdAt: string;
-}
-
-export interface Delivery {
-  id: string;
-  messageId: string;
-  channel: "inapp" | "matrix" | "whatsapp";
-  targetSub: string;
-  status: "sent" | "pending" | "failed" | "manual";
-  detail: string | null;
-  at: string;
 }
 
 export interface SchoolEvent {
@@ -258,38 +148,6 @@ export interface Homework {
   musicxmlName: string | null;
   createdAt: string;
   updatedAt: string;
-}
-
-export interface HomeworkAssignment {
-  id: string;
-  homeworkId: string;
-  studentId: string;
-  note: string | null;
-  dueDate: string | null;
-  status: "assigned" | "submitted" | "reviewed";
-  feedback: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface HomeworkSubmission {
-  id: string;
-  assignmentId: string;
-  message: string;
-  mediaName: string | null;
-  mediaMime: string | null;
-  mediaBytes: number | null;
-  createdAt: string;
-}
-
-export interface AuditRow {
-  id: number;
-  sub: string;
-  action: string;
-  entity: string;
-  entityId: string | null;
-  detail: string | null;
-  at: string;
 }
 
 const SCHEMA = `

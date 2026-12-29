@@ -29,7 +29,7 @@ export function testConfig() {
   return loadConfig(testEnv());
 }
 
-export type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
+type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
 
 export function fakeFetch(handler: FetchHandler): Fetch {
   return ((input: string | URL | Request, init?: RequestInit) =>

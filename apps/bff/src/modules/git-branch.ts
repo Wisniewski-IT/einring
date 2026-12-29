@@ -1,5 +1,5 @@
 /** Git branch-name validation shared by repository backends and EinNote. */
-export function validBranchCharacters(value: string): boolean {
+function validBranchCharacters(value: string): boolean {
   for (const ch of value) {
     const cp = ch.codePointAt(0) ?? 0;
     if (cp <= 32 || cp === 127 || "~^?*[]:\\".includes(ch)) return false;

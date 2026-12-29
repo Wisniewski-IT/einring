@@ -4,7 +4,7 @@
  */
 const MAX_KEYS = 10_000;
 
-export interface RateLimiter {
+interface RateLimiter {
   /** True while the caller is inside the window budget. */
   allow(key: string): boolean;
 }

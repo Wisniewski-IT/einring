@@ -44,7 +44,7 @@ const instructions = (v: unknown): string[] =>
     return [];
   });
 
-export interface ParsedRecipe {
+interface ParsedRecipe {
   id: string;
   name: string;
   description: string | null;

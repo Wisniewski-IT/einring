@@ -1,6 +1,6 @@
 import { EditorState } from "@codemirror/state";
 
-export interface ProtectedRange {
+interface ProtectedRange {
   from: number;
   to: number;
   kind: string;

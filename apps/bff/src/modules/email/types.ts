@@ -1,6 +1,6 @@
 /** Shared shapes of the email module's two backends — IMAP and JMAP (D58). */
 
-export interface MailAddress {
+interface MailAddress {
   name: string | null;
   address: string | null;
 }

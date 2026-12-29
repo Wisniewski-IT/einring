@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-export class GitError extends Error {
+class GitError extends Error {
   constructor(
     message: string,
     readonly code: "spawn" | "timeout" | "git" = "git",
@@ -13,7 +13,7 @@ export class GitError extends Error {
   }
 }
 
-export interface GitRunOptions {
+interface GitRunOptions {
   cwd?: string;
   input?: string | Buffer;
   env?: NodeJS.ProcessEnv;
@@ -68,14 +68,14 @@ export async function runGit(args: string[], opts: GitRunOptions = {}): Promise<
   });
 }
 
-export interface GitAuth {
+interface GitAuth {
   webUrl: string;
   token: string;
   /** False disables Git transport redirect following for identity-sensitive backends. */
   followRedirects?: boolean;
 }
 
-export interface TreeEntry {
+interface TreeEntry {
   type: "blob" | "tree";
   path: string;
   sha: string;

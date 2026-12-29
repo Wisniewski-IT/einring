@@ -20,12 +20,12 @@ export interface CsvFile extends CsvFileMeta {
   rows: CsvRow[];
 }
 
-export class CsvParseError extends Error {}
+class CsvParseError extends Error {}
 
 const CANDIDATE_DELIMITERS = [",", ";", "\t"] as const;
 
 /** Most frequent delimiter on the first line (outside quotes); "," when undecided. */
-export function detectDelimiter(text: string): string {
+function detectDelimiter(text: string): string {
   const counts = new Map<string, number>(CANDIDATE_DELIMITERS.map((d) => [d, 0]));
   let inQuotes = false;
   let i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
@@ -44,7 +44,7 @@ export function detectDelimiter(text: string): string {
  * inside quotes, CRLF/LF/CR line ends, BOM skip, lenient mid-field quotes.
  * Throws CsvParseError on unbalanced quotes.
  */
-export function scanCsv(text: string, delimiter: string): string[][] {
+function scanCsv(text: string, delimiter: string): string[][] {
   const rows: string[][] = [];
   let field = "";
   let row: string[] = [];

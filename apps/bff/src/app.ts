@@ -40,7 +40,7 @@ export interface AppContext extends AppDeps {
 }
 
 /** Origins Capacitor WebViews use on device, plus the configured public URL and the Vite dev server. */
-export function allowedOrigins(config: Config): string[] {
+function allowedOrigins(config: Config): string[] {
   return [
     new URL(config.PUBLIC_URL).origin,
     "http://localhost:5173",

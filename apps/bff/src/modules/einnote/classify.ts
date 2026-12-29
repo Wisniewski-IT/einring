@@ -1,13 +1,13 @@
 import type { EinnoteSyncState } from "../../db.js";
 
-export interface ClassifyInput {
+interface ClassifyInput {
   baseBlobSha: string | null;
   mirrorBlobSha: string;
   remoteBlobSha: string | null;
   hasOpenConflict: boolean;
 }
 
-export type ClassifyAction = "noop" | "push" | "pull" | "conflict" | "missing";
+type ClassifyAction = "noop" | "push" | "pull" | "conflict" | "missing";
 
 export function classifyNote(input: ClassifyInput): {
   state: EinnoteSyncState;

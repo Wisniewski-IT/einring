@@ -22,7 +22,7 @@ interface GotifySecret {
   clientId: number;
 }
 
-export function parseGotifySecret(secret: string): GotifySecret | null {
+function parseGotifySecret(secret: string): GotifySecret | null {
   try {
     const s = JSON.parse(secret) as GotifySecret;
     return typeof s.token === "string" && typeof s.clientId === "number" ? s : null;
@@ -111,7 +111,7 @@ interface WsLike {
   close(): void;
 }
 
-export function gotifyWsUrl(baseUrl: string, token: string): string {
+function gotifyWsUrl(baseUrl: string, token: string): string {
   return `${normalizeBase(baseUrl).replace(/^http/i, "ws")}/stream?token=${encodeURIComponent(token)}`;
 }
 

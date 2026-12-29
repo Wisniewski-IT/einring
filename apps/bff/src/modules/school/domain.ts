@@ -44,7 +44,7 @@ export const toMin = (t: string) => {
   return (h ?? 0) * 60 + (m ?? 0);
 };
 
-export const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) =>
+const overlaps = (aStart: number, aEnd: number, bStart: number, bEnd: number) =>
   aStart < bEnd && bStart < aEnd;
 
 /** `YYYY-MM-DD` bounds of a `YYYY-MM` period. */
@@ -137,7 +137,7 @@ export function materializeLessons(db: DatabaseSync, from: string, to: string): 
 
 /* --------------------------------------------------------------- conflicts */
 
-export interface Conflict {
+interface Conflict {
   kind:
     | "teacher_double_booking"
     | "student_double_booking"
@@ -242,7 +242,7 @@ export function detectConflicts(
 
 /* ----------------------------------------------------------------- billing */
 
-export interface SchoolSettings {
+interface SchoolSettings {
   invoicePrefix: string;
   invoiceDueDays: number;
   cancelNoticeHours: number;

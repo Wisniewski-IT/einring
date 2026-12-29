@@ -7,7 +7,7 @@ export interface LoginFlowStart {
   login: string;
 }
 
-export interface LoginFlowResult {
+interface LoginFlowResult {
   server: string;
   loginName: string;
   appPassword: string;
@@ -37,7 +37,7 @@ export interface TablesRow {
 }
 
 /** A Tables view (curated filtered/sorted slice of a table). */
-export interface TablesViewMeta {
+interface TablesViewMeta {
   id: number;
   title: string;
   emoji?: string;
@@ -81,7 +81,7 @@ export interface TablesContext {
   pages?: { content?: TablesContextNode[] }[];
 }
 
-export interface TablesTable {
+interface TablesTable {
   id: number;
   title: string;
   emoji?: string;
@@ -89,7 +89,7 @@ export interface TablesTable {
 }
 
 /** OCS envelope; `ocs.meta.statuscode` mirrors the HTTP status. */
-export interface OcsResponse<T> {
+interface OcsResponse<T> {
   ocs: { meta: { status: string; statuscode: number; message?: string }; data: T };
 }
 
@@ -117,7 +117,7 @@ export interface ServerInfoData {
 }
 
 /** `GET /ocs/v2.php/apps/user_status/api/v1/statuses` entry. */
-export interface UserStatus {
+interface UserStatus {
   userId: string;
   message?: string | null;
   icon?: string | null;
@@ -126,7 +126,7 @@ export interface UserStatus {
 }
 
 /** `GET /ocs/v2.php/cloud/capabilities` — any authenticated user; app capability map. */
-export interface CapabilitiesData {
+interface CapabilitiesData {
   version?: { string?: string; edition?: string };
   capabilities?: Record<string, unknown> & {
     theming?: { name?: string; productname?: string };
@@ -163,7 +163,7 @@ export interface TalkMessage {
 }
 
 /** `GET /ocs/v2.php/cloud/user` — the connected account's own info incl. storage quota. */
-export interface OwnUser {
+interface OwnUser {
   id?: string;
   displayname?: string;
   /** The user's own Nextcloud group ids. */
@@ -186,20 +186,20 @@ export interface UsersDetails {
 }
 
 /** Talk autocomplete entry (`/ocs/v2.php/apps/spreed/api/v4/core/autocomplete`) — usable by regular users. */
-export interface AutocompleteResult {
+interface AutocompleteResult {
   id: string;
   label: string;
   source: string;
 }
 
 /** `GET /ocs/v2.php/cloud/groups` — admins see all, group admins (subadmins) their managed groups. */
-export interface GroupsList {
+interface GroupsList {
   groups: string[];
 }
 
 /** A `PROPFIND` result entry; `href` is the URL-encoded DAV path, `relPath` is decoded and
  * relative to the user's files root (no `remote.php/dav/files/<user>/` prefix). */
-export interface DavEntry {
+interface DavEntry {
   href: string;
   relPath: string;
   isCollection: boolean;
@@ -733,7 +733,7 @@ const davPath = (relPath: string) =>
   relPath === "" ? "" : `/${relPath.split("/").map(encodeURIComponent).join("/")}`;
 
 /** Parses a DAV multistatus response; strips the `remote.php/dav/files/<user>/` prefix. */
-export function parseMultistatus(xml: string, filesPrefix: string): DavEntry[] {
+function parseMultistatus(xml: string, filesPrefix: string): DavEntry[] {
   const doc = new XMLParser({ removeNSPrefix: true }).parse(xml) as {
     multistatus?: { response?: DavResponse | DavResponse[] };
   };
@@ -783,7 +783,7 @@ interface DavPropstat {
 // -- EinDAV generic propstat parsing (D54) -----------------------------------
 
 /** One `response` element of a multistatus doc, with its 200-propstat props by local name. */
-export interface DavPropResponse {
+interface DavPropResponse {
   /** Absolute DAV path as returned by the server (URL-encoded). */
   href: string;
   /** Property map by local element name; values are the parser's raw output. */

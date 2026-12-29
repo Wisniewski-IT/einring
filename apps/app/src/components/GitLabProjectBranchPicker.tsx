@@ -11,7 +11,7 @@ import {
 import { useGitLabBranches, useGitLabProjects } from "~/api/hooks";
 import type { GitLabBranch, GitLabProject } from "~/api/types";
 
-export interface GitLabProjectBranchSelection {
+interface GitLabProjectBranchSelection {
   project: GitLabProject;
   branch: string;
 }

@@ -25,7 +25,7 @@ const putSchema = z
   })
   .strict();
 
-export function loadFeatures(ctx: AppContext, sub: string): NextcloudFeatures {
+function loadFeatures(ctx: AppContext, sub: string): NextcloudFeatures {
   const features: NextcloudFeatures = {
     monitorTalk: true,
     monitorServer: true,

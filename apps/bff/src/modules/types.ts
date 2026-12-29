@@ -25,7 +25,7 @@ export interface ChatTool {
  * One upstream event for einhub (D42). `sourceId` is the dedupe key —
  * upstream-unique within the module (Gotify message id, IMAP uid).
  */
-export interface NotificationItemI18n {
+interface NotificationItemI18n {
   titleKey?: string;
   titleParams?: Record<string, unknown>;
   bodyKey?: string;

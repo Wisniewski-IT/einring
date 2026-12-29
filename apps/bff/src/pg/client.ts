@@ -12,7 +12,7 @@ export interface PgClient {
   end(): Promise<void>;
 }
 
-export interface PgOpenOptions {
+interface PgOpenOptions {
   /** Connect + per-query timeout in milliseconds. */
   timeoutMs?: number;
 }

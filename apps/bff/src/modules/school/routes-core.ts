@@ -78,7 +78,7 @@ const importIn = z.object({
 });
 
 /** Student ids the caller may inspect (empty set = none). */
-export function visibleStudentIds(db: DatabaseSync, c: Caller): Set<string> | "all" {
+function visibleStudentIds(db: DatabaseSync, c: Caller): Set<string> | "all" {
   if (isAdmin(c)) return "all";
   const ids = new Set<string>();
   if (c.person?.kind === "teacher") {

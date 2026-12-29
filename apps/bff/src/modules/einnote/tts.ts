@@ -35,7 +35,7 @@ export interface TtsSettings {
   timeoutMs: number;
 }
 
-export type TtsErrorCode =
+type TtsErrorCode =
   | "unknown_voice"
   | "too_long"
   | "empty"
@@ -152,7 +152,7 @@ function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-export interface TtsResult {
+interface TtsResult {
   audio: Buffer;
   contentType: string;
   cached: boolean;
@@ -161,7 +161,7 @@ export interface TtsResult {
 /** Generation backend seam (NFR-005): implementations turn text into wav
  * bytes for one provisioned voice. The default is piper; a cloud backend can
  * implement the same shape later. */
-export interface TtsProvider {
+interface TtsProvider {
   synthesize(text: string, voice: TtsVoiceConfig): Promise<Buffer>;
 }
 
@@ -278,10 +278,6 @@ async function download(fetchImpl: FetchImpl, url: string, path: string): Promis
 
 function voiceName(voice: TtsVoiceConfig): string {
   return (voice.url.split("/").pop() ?? "").replace(/\.onnx$/, "");
-}
-
-export interface TranscodeDeps {
-  spawnImpl?: SpawnImpl;
 }
 
 /** wav → opus/ogg via ffmpeg when present; falls back to wav (plan open

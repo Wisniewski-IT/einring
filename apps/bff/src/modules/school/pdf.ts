@@ -37,7 +37,7 @@ const esc = (bytes: number[]) =>
     })
     .join("");
 
-export interface PdfLine {
+interface PdfLine {
   text: string;
   size?: number;
   bold?: boolean;
@@ -49,7 +49,7 @@ export interface PdfLine {
  * Builds a PDF containing `lines` laid out top-down on A4 pages.
  * Lines that would cross the bottom margin start a new page.
  */
-export function buildPdf(title: string, lines: PdfLine[]): Buffer {
+function buildPdf(title: string, lines: PdfLine[]): Buffer {
   const PAGE_W = 595;
   const PAGE_H = 842;
   const MARGIN = 56;
@@ -135,7 +135,7 @@ export function buildPdf(title: string, lines: PdfLine[]): Buffer {
 const money = (cents: number, currency: string) =>
   `${(cents / 100).toFixed(2).replace(".", ",")} ${currency === "EUR" ? "€" : currency}`;
 
-export interface InvoicePdfData {
+interface InvoicePdfData {
   number: string;
   period: string;
   status: string;
