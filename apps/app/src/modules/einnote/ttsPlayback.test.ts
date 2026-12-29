@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { type AudioLike, type PlaybackSnapshot, TtsPlaybackController } from "./ttsPlayback";
 
 class FakeAudio implements AudioLike {

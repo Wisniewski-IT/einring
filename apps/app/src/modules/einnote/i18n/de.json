@@ -2,7 +2,7 @@
   "nav": "Notizen",
   "title": "EinNote",
   "intro": "Bearbeite ausgewählte Markdown-Dateien aus Git-Repositories. Änderungen werden sofort gespiegelt und explizit synchronisiert.",
-  "connectRequired": "GitHub verbinden, um Quellen zu verwalten und zu synchronisieren. Bestehende Spiegel bleiben schreibgeschützt sichtbar.",
+  "connectRequired": "GitHub oder GitLab verbinden, um Quellen zu verwalten und zu synchronisieren. Bestehende Spiegel bleiben schreibgeschützt sichtbar.",
   "owner": "Besitzer",
   "repo": "Repository",
   "branch": "Branch",
@@ -74,5 +74,8 @@
     "kind_paragraph": "Absatz",
     "kind_list": "Liste",
     "kind_blockquote": "Zitat"
-  }
+  },
+  "gitlabSource": "GitLab-Quelle",
+  "backend_github": "GitHub",
+  "backend_gitlab": "GitLab"
 }

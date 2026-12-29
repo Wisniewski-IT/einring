@@ -2,7 +2,7 @@
   "nav": "Notes",
   "title": "EinNote",
   "intro": "Edit selected Markdown files from Git repositories. Changes are mirrored immediately and synchronized explicitly.",
-  "connectRequired": "Connect GitHub to manage sources and synchronize. Existing mirrors stay visible read-only.",
+  "connectRequired": "Connect GitHub or GitLab to manage sources and synchronize. Existing mirrors stay visible read-only.",
   "owner": "Owner",
   "repo": "Repository",
   "branch": "Branch",
@@ -74,5 +74,8 @@
     "kind_paragraph": "Paragraph",
     "kind_list": "List",
     "kind_blockquote": "Quote"
-  }
+  },
+  "gitlabSource": "GitLab source",
+  "backend_github": "GitHub",
+  "backend_gitlab": "GitLab"
 }

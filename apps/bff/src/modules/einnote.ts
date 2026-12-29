@@ -5,8 +5,6 @@ import { z } from "zod";
 import type { AppContext } from "../app.js";
 import type { EinnoteNoteRow, EinnoteSourceRow } from "../db.js";
 import { connectorCred, connectorGet, normalizeBase } from "./connectors.js";
-import { validBranchName } from "./git-branch.js";
-import { branchByName, projectByPath, validGitLabProjectPath } from "./gitlab.js";
 import { resolveConflict } from "./einnote/conflicts.js";
 import { EinGit } from "./einnote/git.js";
 import { enqueueKeyed, runSourceSync } from "./einnote/sync.js";
@@ -17,7 +15,9 @@ import {
   TtsService,
   type TtsVoiceConfig,
 } from "./einnote/tts.js";
+import { validBranchName } from "./git-branch.js";
 import { apiBase } from "./github.js";
+import { branchByName, projectByPath, validGitLabProjectPath } from "./gitlab.js";
 import type { BffModule } from "./types.js";
 
 const ownerSchema = z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,98}[A-Za-z0-9])?$/);
@@ -358,8 +358,6 @@ export const einnoteModule: BffModule<EinnoteConfig> = {
         Authorization: `Bearer ${cred.secret}`,
         "X-GitHub-Api-Version": "2022-11-28",
       });
-
-
 
     // --- Read-aloud (TTS, spec: einnote-tts) ---
     const ttsDir = join(ctx.config.DATA_DIR, "einnote", "tts");

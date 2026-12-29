@@ -7,6 +7,8 @@ import { EinnotePage } from "./EinnotePage";
 
 const mocks = vi.hoisted(() => ({
   github: {} as { data?: { connected: boolean }; isPending: boolean },
+  gitlab: {} as { data?: { connected: boolean }; isPending: boolean },
+  registry: {} as { data?: { modules: { id: string }[] }; isPending: boolean },
   sources: {} as { data?: { sources: EinnoteSource[]; templates: unknown[] } },
   notes: {} as { data?: { notes: EinnoteNote[] } },
   noteQuery: {} as { data?: { note: EinnoteNote; conflict: null } },
@@ -105,7 +107,8 @@ vi.mock("@/components/ui/select", async () => {
 });
 
 vi.mock("~/api/hooks", () => ({
-  useConnectorStatus: () => mocks.github,
+  useModuleRegistry: () => mocks.registry,
+  useConnectorStatus: (service: string) => (service === "gitlab" ? mocks.gitlab : mocks.github),
   useEinnoteSources: () => mocks.sources,
   useEinnoteNotes: () => mocks.notes,
   useEinnoteNote: () => mocks.noteQuery,
@@ -136,6 +139,7 @@ const source: EinnoteSource = {
   owner: "o",
   repo: "r",
   branch: "main",
+  instanceUrl: null,
   lastSyncAt: null,
   lastSyncError: null,
   lastCommitSha: null,
@@ -159,7 +163,9 @@ function mutation() {
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
+  mocks.registry = { data: { modules: [{ id: "github" }] }, isPending: false };
   mocks.github = { data: { connected: true }, isPending: false };
+  mocks.gitlab = { data: { connected: false }, isPending: false };
   mocks.sources = { data: { sources: [source], templates: [] } };
   mocks.notes = { data: { notes: [note] } };
   mocks.noteQuery = { data: { note, conflict: null } };
@@ -198,7 +204,7 @@ describe("EinnotePage", () => {
     mocks.github = { data: { connected: false }, isPending: false };
     render(<EinnotePage />);
     expect(
-      screen.getByText(/Connect GitHub to manage sources and synchronize/),
+      screen.getByText(/Connect GitHub or GitLab to manage sources and synchronize/),
     ).toBeInTheDocument();
     expect(screen.getByText("connector-required")).toBeInTheDocument();
     expect(mocks.mutations.syncAll.mutate).not.toHaveBeenCalled();
@@ -279,7 +285,7 @@ describe("SourceForm connection picker", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
     expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
-      { owner: "o", repo: "z", branch: "develop" },
+      { backend: "github", owner: "o", repo: "z", branch: "develop" },
       expect.anything(),
     );
   });
@@ -294,7 +300,7 @@ describe("SourceForm connection picker", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Add source" }));
     expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
-      { owner: "o", repo: "r", branch: "dev" },
+      { backend: "github", owner: "o", repo: "r", branch: "dev" },
       expect.anything(),
     );
   });
@@ -307,7 +313,7 @@ describe("SourceForm connection picker", () => {
     await user.type(screen.getByLabelText("Repository"), "manual-r");
     await user.click(screen.getByRole("button", { name: "Add source" }));
     expect(mocks.mutations.createSource.mutate).toHaveBeenCalledWith(
-      { owner: "manual-o", repo: "manual-r", branch: "main" },
+      { backend: "github", owner: "manual-o", repo: "manual-r", branch: "main" },
       expect.anything(),
     );
   });

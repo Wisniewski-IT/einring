@@ -231,10 +231,7 @@ describe("PiperTtsProvider", () => {
 /** Writes voice artifacts with correct content so their sha256 matches the pin. */
 function seedVoiceFiles(dir: string, voice: (typeof DEFAULT_TTS_VOICES)[number]) {
   mkdirSync(dir, { recursive: true });
-  const name = voice.url
-    .split("/")
-    .pop()!
-    .replace(/\.onnx$/, "");
+  const name = (voice.url.split("/").pop() ?? "").replace(/\.onnx$/, "");
   // The test pins are real; generating content with a matching sha256 is impossible —
   // so we re-pin the test voice to the hashes of the content we write.
   const onnx = Buffer.from(`fake-onnx-${voice.id}`);

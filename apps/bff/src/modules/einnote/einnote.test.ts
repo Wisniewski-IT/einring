@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "../../config.js";
@@ -524,7 +524,6 @@ describe("einnote API", () => {
     expect(gitlab?.instanceUrl).toBe("https://gitlab.test");
     store.close();
   });
-
 });
 
 describe("einnote TTS API", () => {
@@ -832,10 +831,12 @@ describe("einnote GitLab backend", () => {
     const gitlab = await createGitlabSource(app, auth, { projectPath: "o/r" });
     expect(gitlab.statusCode).toBe(201);
     expect(gitlab.json().source.backend).toBe("gitlab");
-    expect(store.listEinnoteSources(TEST_USER.sub).map((s) => s.backend).sort()).toEqual([
-      "github",
-      "gitlab",
-    ]);
+    expect(
+      store
+        .listEinnoteSources(TEST_USER.sub)
+        .map((s) => s.backend)
+        .sort(),
+    ).toEqual(["github", "gitlab"]);
 
     saveGitlabCredential(store, secrets, gitlabSecond.remotesUrl);
     const duplicate = await createGitlabSource(app, auth, { projectPath: "o/r" });

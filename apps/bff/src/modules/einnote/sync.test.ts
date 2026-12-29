@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import { tmpdir } from "node:os";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { type EinnoteSourceRow, openStore, type Store } from "../../db.js";
@@ -13,7 +13,6 @@ import { enqueueKeyed, runSourceSync } from "./sync.js";
 async function git(cwd: string, args: string[], input?: string) {
   return (await runGit(args, { cwd, input })).toString("utf8").trim();
 }
-
 
 async function listen(server: Server) {
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -412,7 +411,6 @@ describe("einnote sync with real git", () => {
       await Promise.all([closeServer(redirector), closeServer(target)]);
     }
   });
-
 });
 
 describe("enqueueKeyed", () => {

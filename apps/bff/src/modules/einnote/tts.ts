@@ -277,10 +277,7 @@ async function download(fetchImpl: FetchImpl, url: string, path: string): Promis
 }
 
 function voiceName(voice: TtsVoiceConfig): string {
-  return voice.url
-    .split("/")
-    .pop()!
-    .replace(/\.onnx$/, "");
+  return (voice.url.split("/").pop() ?? "").replace(/\.onnx$/, "");
 }
 
 export interface TranscodeDeps {

@@ -2,7 +2,7 @@
   "nav": "Notes",
   "title": "EinNote",
   "intro": "Modifiez des fichiers Markdown sélectionnés dans des dépôts Git. Les changements sont immédiatement mis en miroir puis synchronisés explicitement.",
-  "connectRequired": "Connectez GitHub pour gérer les sources et synchroniser. Les miroirs existants restent visibles en lecture seule.",
+  "connectRequired": "Connectez GitHub ou GitLab pour gérer les sources et synchroniser. Les miroirs existants restent visibles en lecture seule.",
   "owner": "Propriétaire",
   "repo": "Dépôt",
   "branch": "Branche",
@@ -74,5 +74,8 @@
     "kind_paragraph": "Paragraphe",
     "kind_list": "Liste",
     "kind_blockquote": "Citation"
-  }
+  },
+  "gitlabSource": "Source GitLab",
+  "backend_github": "GitHub",
+  "backend_gitlab": "GitLab"
 }

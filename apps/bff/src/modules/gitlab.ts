@@ -155,9 +155,7 @@ export function validGitLabProjectPath(value: string): boolean {
   }
   if (value.startsWith("/") || value.endsWith("/")) return false;
   const parts = value.split("/");
-  return (
-    parts.length >= 2 && parts.every((part) => part !== "" && part !== "." && part !== "..")
-  );
+  return parts.length >= 2 && parts.every((part) => part !== "" && part !== "." && part !== "..");
 }
 
 function normalizeInputUrl(raw: unknown): string | null {
@@ -286,7 +284,6 @@ export async function projectByPath(
   }
 }
 
-
 /** Fetch one exact branch through a numeric project id without following redirects. */
 export async function branchByName(
   ctx: AppContext,
@@ -364,9 +361,12 @@ export async function listBranches(
   return { branches, truncated };
 }
 
-function browsingError(res: { rejected?: true; failed?: number }, reply: {
-  code: (status: number) => { send: (body: unknown) => unknown };
-}) {
+function browsingError(
+  res: { rejected?: true; failed?: number },
+  reply: {
+    code: (status: number) => { send: (body: unknown) => unknown };
+  },
+) {
   if (res.rejected) return reply.code(401).send({ error: "gitlab rejected the token" });
   return reply.code(502).send({ error: `gitlab unreachable (${res.failed ?? 0})` });
 }

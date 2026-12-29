@@ -72,7 +72,12 @@ export function SourceForm({
         className="row"
         onSubmit={(e) => {
           e.preventDefault();
-          onSubmit({ backend: "github", owner: owner.trim(), repo: repo.trim(), branch: branch.trim() });
+          onSubmit({
+            backend: "github",
+            owner: owner.trim(),
+            repo: repo.trim(),
+            branch: branch.trim(),
+          });
         }}
       >
         <Label htmlFor={`${id}-owner`} className="sr-only">

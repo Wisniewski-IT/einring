@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,8 +9,9 @@ import {
   useEinnoteNote,
   useEinnoteNotes,
   useEinnoteSources,
+  useModuleRegistry,
 } from "~/api/hooks";
-import type { EinnoteNote } from "~/api/types";
+import type { EinnoteNote, EinnoteSource, EinnoteTemplate } from "~/api/types";
 import { ConnectorPage } from "~/components/ConnectorPage";
 import { ConflictDialog } from "./ConflictDialog";
 import { MarkdownFilePicker } from "./MarkdownFilePicker";
@@ -18,10 +19,33 @@ import { NoteEditor } from "./NoteEditor";
 import { SourceForm } from "./SourceForm";
 import { MirrorWriteQueue } from "./writeQueue";
 
+type NoteBackend = EinnoteSource["backend"];
+
+function templateKey(template: EinnoteTemplate): string {
+  return template.backend === "gitlab"
+    ? `gitlab:${template.projectPath}:${template.branch}`
+    : `github:${template.owner}/${template.repo}:${template.branch}`;
+}
+
+function templateLabel(template: EinnoteTemplate): string {
+  if (template.label) return template.label;
+  return template.backend === "gitlab"
+    ? `${template.projectPath} (${template.branch})`
+    : `${template.owner}/${template.repo} (${template.branch})`;
+}
+
 export function EinnotePage() {
   const { t } = useTranslation();
-  const github = useConnectorStatus("github");
-  const connected = github.data?.connected === true;
+  const registry = useModuleRegistry();
+  const backendEnabled = useMemo(() => {
+    const ids = new Set((registry.data?.modules ?? []).map((m) => m.id));
+    return { github: ids.has("github"), gitlab: ids.has("gitlab") };
+  }, [registry.data]);
+  const github = useConnectorStatus("github", backendEnabled.github);
+  const gitlab = useConnectorStatus("gitlab", backendEnabled.gitlab);
+  const connectedFor = (backend: NoteBackend) =>
+    backend === "gitlab" ? gitlab.data?.connected === true : github.data?.connected === true;
+  const connected = connectedFor("github") || connectedFor("gitlab");
   const sources = useEinnoteSources();
   const notes = useEinnoteNotes();
   const mutations = useEinnoteMutations();
@@ -40,7 +64,18 @@ export function EinnotePage() {
     }
   }, [connected, sources.data?.sources.length, mutations.syncAll.mutate]);
 
-  if (github.isPending) return <p className="muted">{t("common.loading")}</p>;
+  if (
+    registry.isPending ||
+    (backendEnabled.github && github.isPending) ||
+    (backendEnabled.gitlab && gitlab.isPending)
+  )
+    return <p className="muted">{t("common.loading")}</p>;
+
+  const backendOf = (sourceId: string): NoteBackend =>
+    (sources.data?.sources ?? []).find((s) => s.id === sourceId)?.backend === "gitlab"
+      ? "gitlab"
+      : "github";
+  const writable = (sourceId: string) => connectedFor(backendOf(sourceId));
 
   const selectError = (err: unknown) => {
     setError(
@@ -80,7 +115,7 @@ export function EinnotePage() {
     const note = noteQuery.data?.note;
     const flushOk = await flushActiveQueue();
     setSelectedNote(null);
-    if (note && flushOk && connected) {
+    if (note && flushOk && writable(note.sourceId)) {
       mutations.syncSource.mutate(note.sourceId, { onError: selectError });
     }
   };
@@ -95,7 +130,7 @@ export function EinnotePage() {
 
   const onUserChange = (content: string) => {
     const note = noteQuery.data?.note;
-    if (!note || !connected) return;
+    if (!note || !writable(note.sourceId)) return;
     void queueFor(note).enqueue(content, note.mirrorRev).catch(selectError);
   };
 
@@ -123,8 +158,11 @@ export function EinnotePage() {
           <CardHeader>
             <CardTitle>{t("modules.einnote.connectRequired")}</CardTitle>
           </CardHeader>
-          <CardContent>
-            <ConnectorPage service="github" />
+          <CardContent className="stack">
+            {backendEnabled.github || !backendEnabled.gitlab ? (
+              <ConnectorPage service="github" />
+            ) : null}
+            {backendEnabled.gitlab ? <ConnectorPage service="gitlab" /> : null}
           </CardContent>
         </Card>
       ) : null}
@@ -139,31 +177,39 @@ export function EinnotePage() {
           <CardDescription>{t("modules.einnote.sourcesIntro")}</CardDescription>
         </CardHeader>
         <CardContent className="stack">
-          {connected ? (
-            <SourceForm
-              pending={mutations.createSource.isPending}
-              onSubmit={(input) => mutations.createSource.mutate(input, { onError: selectError })}
-            />
-          ) : null}
-          {(connected ? (sources.data?.templates ?? []) : []).map((template, index) => (
-            <div className="row" key={`${template.owner}/${template.repo}/${template.branch}`}>
-              <span>
-                {template.label ?? `${template.owner}/${template.repo} (${template.branch})`}
-              </span>
-              <Button
-                variant="outlined"
-                size="sm"
-                disabled={mutations.adoptTemplate.isPending}
-                onClick={() => mutations.adoptTemplate.mutate(index, { onError: selectError })}
-              >
-                {t("modules.einnote.adopt")}
-              </Button>
-            </div>
-          ))}
+          {(["github", "gitlab"] as const).map((backend) =>
+            connectedFor(backend) ? (
+              <SourceForm
+                key={backend}
+                backend={backend}
+                pending={mutations.createSource.isPending}
+                onSubmit={(input) => mutations.createSource.mutate(input, { onError: selectError })}
+              />
+            ) : null,
+          )}
+          {(connected ? (sources.data?.templates ?? []) : [])
+            .map((template, index) => ({ template, index }))
+            .filter(({ template }) =>
+              connectedFor(template.backend === "gitlab" ? "gitlab" : "github"),
+            )
+            .map(({ template, index }) => (
+              <div className="row" key={templateKey(template)}>
+                <span>{templateLabel(template)}</span>
+                <Button
+                  variant="outlined"
+                  size="sm"
+                  disabled={mutations.adoptTemplate.isPending}
+                  onClick={() => mutations.adoptTemplate.mutate(index, { onError: selectError })}
+                >
+                  {t("modules.einnote.adopt")}
+                </Button>
+              </div>
+            ))}
           {(sources.data?.sources ?? []).map((source) => (
             <div className="row" key={source.id}>
               <span>
-                {source.owner}/{source.repo} · {source.branch}
+                {t(`modules.einnote.backend_${source.backend}`)} · {source.owner}/{source.repo} ·{" "}
+                {source.branch}
               </span>
               {source.lastSyncError ? (
                 <span className="alert alert--danger">{source.lastSyncError}</span>
@@ -171,7 +217,7 @@ export function EinnotePage() {
               <Button
                 variant="outlined"
                 size="sm"
-                disabled={!connected}
+                disabled={!writable(source.id)}
                 onClick={() => setSelectedSource(selectedSource === source.id ? null : source.id)}
               >
                 {t("modules.einnote.browse")}
@@ -179,7 +225,7 @@ export function EinnotePage() {
               <Button
                 variant="outlined"
                 size="sm"
-                disabled={!connected || mutations.syncSource.isPending}
+                disabled={!writable(source.id) || mutations.syncSource.isPending}
                 onClick={() => mutations.syncSource.mutate(source.id, { onError: selectError })}
               >
                 {t("modules.einnote.sync")}
@@ -214,7 +260,7 @@ export function EinnotePage() {
               )}
             </div>
           ))}
-          {connected && selectedSource ? (
+          {selectedSource && writable(selectedSource) ? (
             <MarkdownFilePicker
               sourceId={selectedSource}
               pending={mutations.registerNote.isPending}
@@ -290,7 +336,10 @@ export function EinnotePage() {
           ) : null}
           <NoteEditor
             note={noteQuery.data.note}
-            readOnly={!connected || noteQuery.data.note.syncState === "missing_upstream"}
+            readOnly={
+              !writable(noteQuery.data.note.sourceId) ||
+              noteQuery.data.note.syncState === "missing_upstream"
+            }
             onUserChange={onUserChange}
             onClose={() => void closeEditor()}
           />

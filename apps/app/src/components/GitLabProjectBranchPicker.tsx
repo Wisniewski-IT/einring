@@ -121,7 +121,9 @@ export function GitLabProjectBranchPicker({
       ) : null}
       {project && !branches.isPending && !branches.isError && branchOptions.length === 0 ? (
         <p className="muted">
-          {pushableOnly ? t("modules.gitlab.noPushableBranches") : t("modules.gitlab.branchesEmpty")}
+          {pushableOnly
+            ? t("modules.gitlab.noPushableBranches")
+            : t("modules.gitlab.branchesEmpty")}
         </p>
       ) : null}
       {projects.data?.truncated || branches.data?.truncated ? (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AppContext } from "../app.js";
-import { TEST_USER, fakeFetch, json, testApp } from "../test-utils.js";
+import { fakeFetch, json, TEST_USER, testApp } from "../test-utils.js";
 import { gitlabModule } from "./gitlab.js";
 
 const HOST = "https://gitlab.test";
@@ -22,14 +22,16 @@ function project(id: number, pathWithNamespace: string) {
   };
 }
 
-function upstream(opts: {
-  verifyPaths?: string[];
-  projects?: Record<number, unknown[]>;
-  branches?: Record<number, unknown[]>;
-  projectLookupStatus?: number;
-  redirectUserTo?: string;
-  redirectProjectTo?: string;
-} = {}) {
+function upstream(
+  opts: {
+    verifyPaths?: string[];
+    projects?: Record<number, unknown[]>;
+    branches?: Record<number, unknown[]>;
+    projectLookupStatus?: number;
+    redirectUserTo?: string;
+    redirectProjectTo?: string;
+  } = {},
+) {
   const calls: { url: string; token?: string; method: string }[] = [];
   const verifyPaths = new Set(opts.verifyPaths ?? [HOST, RELATIVE]);
   const projects = opts.projects ?? { 1: [project(17, "group/sub/notes")] };
@@ -53,7 +55,10 @@ function upstream(opts: {
         }
         return token === TOKEN ? json({ username: "frodo" }) : json({}, 401);
       }
-      if (u.pathname === new URL(`${api}/projects`).pathname && url.startsWith(`${api}/projects?`)) {
+      if (
+        u.pathname === new URL(`${api}/projects`).pathname &&
+        url.startsWith(`${api}/projects?`)
+      ) {
         const page = Number(u.searchParams.get("page") ?? "1");
         return json(projects[page] ?? []);
       }
@@ -78,7 +83,11 @@ function upstream(opts: {
   return { fetchImpl, calls };
 }
 
-async function connect(app: { inject: (opts: unknown) => Promise<{ statusCode: number }> }, auth: Record<string, string>, url = HOST) {
+async function connect(
+  app: { inject: (opts: unknown) => Promise<{ statusCode: number }> },
+  auth: Record<string, string>,
+  url = HOST,
+) {
   return app.inject({
     method: "POST",
     url: "/api/gitlab/credentials",
@@ -118,8 +127,6 @@ describe("gitlab connector instance discovery", () => {
     expect(res.statusCode).toBe(200);
     expect(second.store.getServiceCredential(TEST_USER.sub, "gitlab")?.url).toBe(RELATIVE);
   });
-
-
 
   it("rejects non-HTTP(S) input before probing (FR-007)", async () => {
     const fake = upstream({ verifyPaths: [HOST] });
@@ -220,10 +227,16 @@ describe("gitlab repository browsing", () => {
     const manyBranches = Object.fromEntries(
       [1, 2, 3].map((page) => [
         page,
-        Array.from({ length: 100 }, (_, i) => ({ name: `b${page}-${i}`, can_push: true, default: false })),
+        Array.from({ length: 100 }, (_, i) => ({
+          name: `b${page}-${i}`,
+          can_push: true,
+          default: false,
+        })),
       ]),
     );
-    const { app, auth } = await connected(upstream({ projects: manyProjects, branches: manyBranches }));
+    const { app, auth } = await connected(
+      upstream({ projects: manyProjects, branches: manyBranches }),
+    );
     const projects = await app.inject({ url: "/api/gitlab/projects", headers: auth });
     expect(projects.json().projects).toHaveLength(300);
     expect(projects.json().truncated).toBe(true);
@@ -234,8 +247,6 @@ describe("gitlab repository browsing", () => {
     expect(branches.json().branches).toHaveLength(300);
     expect(branches.json().truncated).toBe(true);
   });
-
-
 
   it("does not follow project lookup redirects for branch listing (FR-010, FR-022)", async () => {
     const redirect = "https://evil.test/api/v4/projects/17/repository/branches";
@@ -283,5 +294,4 @@ describe("gitlab repository browsing", () => {
     expect(result.projects?.[0]?.pathWithNamespace).toBe("group/sub/notes");
     expect(result.truncated).toBe(false);
   });
-
 });
