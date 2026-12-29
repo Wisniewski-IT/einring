@@ -115,7 +115,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         .send({ error: "llm", detail: err.message, upstreamStatus: err.status });
     }
     request.log.error({ err }, "unhandled error");
-    return reply.code(err.statusCode ?? 500).send({ error: err.message });
+    const code = err.statusCode ?? 500;
+    return reply.code(code).send({ error: code < 500 ? err.message : "internal error" });
   });
 
   app.get("/healthz", async () => ({ ok: true }));
