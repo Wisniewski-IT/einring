@@ -156,3 +156,5 @@ Each entry: decision, alternatives considered, reason. Change a decision by addi
   - *2026-12-14 amendment*: en_US-amy replaced by en_US-ryan-low as the primary English voice (owner decision); English ships ryan (default) and lessac.
 
 - **D81 (2026-12-14): Secret scanning uses the pinned, checksum-verified Betterleaks v1.10.1 CLI** with staged pre-commit scans and full-history scans in the GitHub `secret-scan` workflow (alternatives: GitHub push protection alone; no local hook; repository-specific ad-hoc scanners). Owner decision: roll out the arr pilot to Wisniewski-IT GitHub repositories. `.betterleaksignore` accepts only reviewed commit-specific fingerprints for intentional local/test findings; real credentials must be rotated rather than ignored, and raw scan reports are never committed.
+
+- **D82 (2026-12-30): The Aufmass "Einbauteileliste" button is a deliberate placeholder with no handler.** Owner decision. Its behavior is unspecified until the client provides requirements; it must not be wired to guessed behavior and must not be removed as dead UI. Any future implementation lands as its own spec/change once the client input arrives.

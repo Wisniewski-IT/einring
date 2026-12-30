@@ -16,7 +16,7 @@ Prereq: run against real Nextcloud data (`pnpm dev`), ideally side-by-side with
 - [ ] Loading state shows briefly, then the grid (two-phase: "reading list" spinner → table)
 - [ ] On first load the user's role view of the first base auto-opens (non-debug: first matching `roles` entry)
 - [ ] Clicking a base button switches the table; label shows base name
-- [ ] "Einbauteileliste" button is present — **note: it is inert (no click handler) on `main` too; unchanged by this refactor**
+- [ ] "Einbauteileliste" button is present but **inert by design** — deliberate placeholder pending client requirements (D82); verify only that it renders, do not expect a click action
 - [ ] Error state: failed load shows status + Retry button that refetches
 - [ ] Empty app → "empty app" message; table with zero rows → "empty" note inside the table wrap
 

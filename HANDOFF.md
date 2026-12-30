@@ -34,3 +34,4 @@ Everything deferred or unverifiable from the `nightshift` run (see `REFACTOR_SUM
 - `consumptionMilli` was deleted as dead — confirm no external tooling/scripts call it (it was `export`ed, though the BFF is only ever run as the server binary).
 - De-export pass (`4867e55`): if any external script/MCP surface imported BFF internals by path (unlikely — BFF is a server binary), those imports now fail; only `apps/app/src/api/types.ts` was kept fully exported as the deliberate wire-shape mirror.
 - Node runtime: repo pins `>=22.13 <23 || >=23.4 <25`; this machine runs 23.1.0 (unsupported middle band). Tests pass with the flag, but a supported runtime should re-verify.
+- Aufmass "Einbauteileliste" button is a deliberate placeholder pending client requirements (D82) — do not implement or remove until the client spec arrives.
