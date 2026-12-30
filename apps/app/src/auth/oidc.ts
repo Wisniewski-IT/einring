@@ -39,8 +39,13 @@ function buildSettings() {
     redirect_uri: redirectUri(),
     post_logout_redirect_uri: isNative ? config.nativeRedirectUri : window.location.origin,
     response_type: "code",
-    scope: "openid profile email",
-    automaticSilentRenew: !isNative && !isDesktop,
+    // offline_access → Authentik issues a refresh token; signinSilent then
+    // renews via the refresh-token grant (no iframe/OP session needed), which
+    // is the only viable silent renew on desktop (webview has no IdP cookies)
+    // and native. Session length is governed IdP-side (provider token/session
+    // settings), not here.
+    scope: "openid profile email offline_access",
+    automaticSilentRenew: true,
     userStore: new WebStorageStateStore({ store: window.localStorage }),
     stateStore: new WebStorageStateStore({ store: window.localStorage }),
   };
