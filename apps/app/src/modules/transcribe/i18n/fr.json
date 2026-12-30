@@ -15,7 +15,8 @@
     "start": "Démarrer l'enregistrement",
     "stop": "Arrêter l'enregistrement",
     "liveHint": "Enregistrement …",
-    "saved": "Transcription enregistrée."
+    "saved": "Transcription enregistrée.",
+    "defaultTitle": "Transcription {{date}}"
   },
   "progress": {
     "preparing": "Préparation",

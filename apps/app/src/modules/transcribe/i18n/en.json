@@ -15,7 +15,8 @@
     "start": "Start recording",
     "stop": "Stop recording",
     "liveHint": "Recording …",
-    "saved": "Transcript saved."
+    "saved": "Transcript saved.",
+    "defaultTitle": "Transcript {{date}}"
   },
   "progress": {
     "preparing": "Preparing",

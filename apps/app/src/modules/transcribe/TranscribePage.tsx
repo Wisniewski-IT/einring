@@ -42,13 +42,17 @@ function useElapsed(active: boolean): number {
   return ms;
 }
 
-function outcomeToInput(outcome: {
-  backend: "local" | "cloud";
-  language: string | null;
-  duration_ms: number;
-  segments: OutcomeSegment[];
-}): TranscribeTranscriptInput {
+function outcomeToInput(
+  outcome: {
+    backend: "local" | "cloud";
+    language: string | null;
+    duration_ms: number;
+    segments: OutcomeSegment[];
+  },
+  title: string,
+): TranscribeTranscriptInput {
   return {
+    title,
     backend: outcome.backend,
     language: outcome.language,
     durationMs: outcome.duration_ms,
@@ -96,7 +100,7 @@ function BackendSelect({
 }
 
 function RecordCard({ pendingRetry }: { pendingRetry: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const credentials = useTauriCredentials();
   const settings = useTranscribeSettings(tauriBridge.available);
@@ -150,7 +154,10 @@ function RecordCard({ pendingRetry }: { pendingRetry: boolean }) {
     setError(null);
     try {
       const outcome = await tauriBridge.stop();
-      await save.mutateAsync(outcomeToInput(outcome));
+      const title = t("modules.transcribe.record.defaultTitle", {
+        date: new Date().toLocaleString(i18n.resolvedLanguage ?? i18n.language),
+      });
+      await save.mutateAsync(outcomeToInput(outcome, title));
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -216,7 +223,7 @@ function RecordCard({ pendingRetry }: { pendingRetry: boolean }) {
 }
 
 function PendingRetryCard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const credentials = useTauriCredentials();
   const settings = useTranscribeSettings(tauriBridge.available);
@@ -233,7 +240,10 @@ function PendingRetryCard() {
       const { bffUrl, token } = await credentials();
       const outcome = await tauriBridge.retry(effective, bffUrl, token);
       if (outcome.kind === "meeting") {
-        await save.mutateAsync(outcomeToInput(outcome));
+        const title = t("modules.transcribe.record.defaultTitle", {
+          date: new Date().toLocaleString(i18n.resolvedLanguage ?? i18n.language),
+        });
+        await save.mutateAsync(outcomeToInput(outcome, title));
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

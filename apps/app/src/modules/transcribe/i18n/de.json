@@ -15,7 +15,8 @@
     "start": "Aufnahme starten",
     "stop": "Aufnahme beenden",
     "liveHint": "Aufnahme läuft …",
-    "saved": "Transkript gespeichert."
+    "saved": "Transkript gespeichert.",
+    "defaultTitle": "Transkript {{date}}"
   },
   "progress": {
     "preparing": "Aufbereitung",
