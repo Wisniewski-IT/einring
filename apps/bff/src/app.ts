@@ -47,6 +47,10 @@ function allowedOrigins(config: Config): string[] {
     "http://localhost",
     "https://localhost",
     "capacitor://localhost",
+    // Tauri 2 desktop shell webview origins (D82, spec transcribe).
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
   ];
 }
 
@@ -94,7 +98,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     llm: createLlmService(deps.config, deps.fetchImpl ?? fetch),
   };
 
-  await app.register(cors, { origin: allowedOrigins(deps.config), credentials: false });
+  await app.register(cors, {
+    origin: allowedOrigins(deps.config),
+    credentials: false,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+  });
 
   if (new URL(deps.config.NEXTCLOUD_URL).protocol !== "https:") {
     app.log.warn("NEXTCLOUD_URL is not https — upstream traffic is interceptable");

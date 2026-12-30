@@ -14,6 +14,7 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_http::init())
         .invoke_handler(tauri::generate_handler![
             auth::oidc_loopback_login,
             commands::transcribe_status,
@@ -57,6 +58,7 @@ pub fn run() {
                 diarizer: Mutex::new(None),
                 hotkey: Mutex::new(hotkey),
                 settings_path,
+                login_gen: std::sync::atomic::AtomicU64::new(0),
             });
             Ok(())
         })

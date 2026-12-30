@@ -26,7 +26,12 @@
     "completing": "Finalisation de la connexion…",
     "failed": "Échec de la connexion : {{reason}}",
     "signedInAs": "Connecté en tant que {{name}}",
-    "missingConfig": "Configuration manquante : {{keys}}. Copiez apps/app/.env.example vers .env.local et ajoutez les valeurs."
+    "missingConfig": "Configuration manquante : {{keys}}. Copiez apps/app/.env.example vers .env.local et ajoutez les valeurs.",
+    "serverUrl": "Serveur",
+    "serverUrlHint": "Adresse du serveur Einring (BFF). Vide = valeur de build.",
+    "serverUrlSave": "Enregistrer",
+    "serverUrlSaved": "Enregistré.",
+    "serverUrlReset": "Réinitialiser"
   },
   "theme": {
     "label": "Thème",

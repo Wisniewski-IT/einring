@@ -548,3 +548,4 @@
 - Dictation is refused while a meeting recording is active, with a visible notice, and the meeting recording continues unaffected (SC-007).
 - A user can delete their own transcript and it disappears from the list; foreign-user access answers 404 (SC-008).
 - Transcripts list metadata (title/date/duration/speaker count) and detail shows speaker-labelled segments with timestamps; per-user `service_credentials`-sealed STT keys follow the D41 pattern; every user-facing string is localized (FR-017, FR-018).
+- Renaming a speaker label in a transcript detail view updates every segment carrying that label; the rename is scoped to that transcript only and persists across reloads; clearing the label is possible (FR-019).

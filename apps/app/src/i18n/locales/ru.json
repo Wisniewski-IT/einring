@@ -26,7 +26,12 @@
     "completing": "Завершение входа…",
     "failed": "Ошибка входа: {{reason}}",
     "signedInAs": "Вы вошли как {{name}}",
-    "missingConfig": "Отсутствует конфигурация: {{keys}}. Скопируйте apps/app/.env.example в .env.local и добавьте значения."
+    "missingConfig": "Отсутствует конфигурация: {{keys}}. Скопируйте apps/app/.env.example в .env.local и добавьте значения.",
+    "serverUrl": "Сервер",
+    "serverUrlHint": "Адрес сервера Einring (BFF). Пусто = значение сборки.",
+    "serverUrlSave": "Сохранить",
+    "serverUrlSaved": "Сохранено.",
+    "serverUrlReset": "Сбросить"
   },
   "theme": {
     "label": "Тема",

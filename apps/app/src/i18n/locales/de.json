@@ -26,7 +26,12 @@
     "completing": "Anmeldung wird abgeschlossen…",
     "failed": "Anmeldung fehlgeschlagen: {{reason}}",
     "signedInAs": "Angemeldet als {{name}}",
-    "missingConfig": "Fehlende Konfiguration: {{keys}}. apps/app/.env.example nach .env.local kopieren und befüllen."
+    "missingConfig": "Fehlende Konfiguration: {{keys}}. apps/app/.env.example nach .env.local kopieren und befüllen.",
+    "serverUrl": "Server",
+    "serverUrlHint": "Adresse des Einring-Servers (BFF). Leer = Build-Vorgabe.",
+    "serverUrlSave": "Speichern",
+    "serverUrlSaved": "Gespeichert.",
+    "serverUrlReset": "Zurücksetzen"
   },
   "theme": {
     "label": "Design",

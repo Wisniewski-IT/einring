@@ -47,6 +47,12 @@ const patchTranscriptSchema = z.object({
   title: z.string().min(1).max(300),
 });
 
+const renameSpeakerSchema = z.object({
+  from: z.string().min(1).max(100),
+  /** New label; null/"" clears the speaker on matching segments. */
+  to: z.string().max(100).nullish(),
+});
+
 const backendSchema = z.enum(["auto", "local", "cloud"]);
 
 const putSettingsSchema = z
@@ -198,6 +204,22 @@ export const transcribeModule: BffModule<TranscribeConfig> = {
       const transcript = ctx.store.updateTranscribeTranscript(req.user.sub, id, parsed.data);
       if (!transcript) return reply.code(404).send({ error: "not found" });
       return { transcript };
+    });
+
+    api.patch("/transcripts/:id/speakers", async (req, reply) => {
+      const id = Number((req.params as { id: string }).id);
+      const parsed = renameSpeakerSchema.safeParse(req.body);
+      if (!parsed.success) return reply.code(400).send({ error: "expected {from, to}" });
+      const to = parsed.data.to?.trim() ? parsed.data.to.trim() : null;
+      if (
+        !Number.isInteger(id) ||
+        !ctx.store.renameTranscribeSpeaker(req.user.sub, id, parsed.data.from, to)
+      ) {
+        return reply.code(404).send({ error: "not found" });
+      }
+      return {
+        segments: ctx.store.listTranscribeSegments(id),
+      };
     });
 
     api.delete("/transcripts/:id", async (req, reply) => {

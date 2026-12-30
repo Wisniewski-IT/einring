@@ -136,6 +136,41 @@ describe("transcribe transcripts", () => {
     });
     expect(list.json().transcripts).toEqual([]);
   });
+
+  it("renames a speaker across all segments and can clear the label", async () => {
+    const { app, auth } = await testApp();
+    const created = await createTranscript(app, {
+      segments: [
+        { speaker: "SPEAKER_00", startMs: 0, endMs: 5_000, text: "Hallo." },
+        { speaker: "SPEAKER_01", startMs: 5_000, endMs: 9_000, text: "Hi." },
+        { speaker: "SPEAKER_00", startMs: 9_000, endMs: 12_000, text: "Wieder hallo." },
+      ],
+    });
+    const id = created.json().transcript.id;
+
+    const renamed = await app.inject({
+      method: "PATCH",
+      url: `/api/transcribe/transcripts/${id}/speakers`,
+      headers: auth,
+      payload: { from: "SPEAKER_00", to: "Manfred" },
+    });
+    expect(renamed.statusCode).toBe(200);
+    const segs = renamed.json().segments;
+    expect(segs[0].speaker).toBe("Manfred");
+    expect(segs[1].speaker).toBe("SPEAKER_01");
+    expect(segs[2].speaker).toBe("Manfred");
+
+    const cleared = await app.inject({
+      method: "PATCH",
+      url: `/api/transcribe/transcripts/${id}/speakers`,
+      headers: auth,
+      payload: { from: "Manfred", to: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().segments[0].speaker).toBeNull();
+    expect(cleared.json().segments[2].speaker).toBeNull();
+    expect(cleared.json().segments[1].speaker).toBe("SPEAKER_01");
+  });
 });
 
 describe("transcribe cloud STT", () => {

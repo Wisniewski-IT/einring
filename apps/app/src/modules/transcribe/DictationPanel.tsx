@@ -37,7 +37,12 @@ export function DictationPanel() {
     void (async () => {
       const offs = await Promise.all([
         tauriBridge.onDictationHotkey(() => void toggleRef.current()),
-        tauriBridge.onProgress((p) => setProgress(p)),
+        // Progress events are shared with meeting recordings — only track them
+        // while this panel is processing a dictation, otherwise a stale event
+        // leaves an undismissable empty card on screen.
+        tauriBridge.onProgress((p) => {
+          if (phaseRef.current === "processing") setProgress(p);
+        }),
       ]);
       if (cancelled) offs.forEach((u) => void u());
       else unlisteners.current = offs;
@@ -62,6 +67,7 @@ export function DictationPanel() {
       void qc.invalidateQueries({ queryKey: ["transcribe", "status"] });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      setProgress(null);
       setPhase("idle");
       void qc.invalidateQueries({ queryKey: ["transcribe", "status"] });
     }
@@ -121,6 +127,17 @@ export function DictationPanel() {
           <CardTitle className="text-base flex items-center gap-2">
             {phase === "recording" && <span className="status-dot status-dot--dnd" aria-hidden />}
             {t("modules.transcribe.dictation.title")}
+            {phase !== "recording" && (
+              <Button
+                variant="outlined"
+                size="sm"
+                className="ml-auto"
+                onClick={close}
+                aria-label={t("modules.transcribe.dictation.close")}
+              >
+                ✕
+              </Button>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className="stack">
@@ -142,7 +159,7 @@ export function DictationPanel() {
           )}
           {phase === "done" && text && (
             <>
-              <Textarea readOnly value={text} rows={6} />
+              <Textarea readOnly value={text} rows={6} className="max-h-48 overflow-y-auto" />
               <div className="row">
                 <Button variant="filled" size="sm" onClick={() => void copy()}>
                   {copied

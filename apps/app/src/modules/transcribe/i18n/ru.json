@@ -50,7 +50,9 @@
     "back": "Назад",
     "delete": "Удалить",
     "unknownSpeaker": "Неизвестно",
-    "speakers": "говорящих"
+    "speakers": "говорящих",
+    "renameSpeaker": "Переименовать говорящего",
+    "speakerName": "Имя говорящего"
   },
   "dictation": {
     "title": "Диктовка",

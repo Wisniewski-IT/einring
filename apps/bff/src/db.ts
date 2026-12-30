@@ -555,6 +555,13 @@ export interface Store {
     id: number,
     patch: { title?: string },
   ): TranscribeTranscriptRow | undefined;
+  /** Renames a speaker label across all segments of an owned transcript; `to: null` clears it. */
+  renameTranscribeSpeaker(
+    sub: string,
+    transcriptId: number,
+    from: string,
+    to: string | null,
+  ): boolean;
   /** Deletes the transcript and its segments atomically; false when the sub doesn't own `id`. */
   deleteTranscribeTranscript(sub: string, id: number): boolean;
   close(): void;
@@ -1314,6 +1321,9 @@ export function openStore(path: string): Store {
   const putSegment = db.prepare(
     "INSERT INTO transcribe_segments (transcript_id, speaker, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?)",
   );
+  const updSegmentSpeaker = db.prepare(
+    "UPDATE transcribe_segments SET speaker = ? WHERE transcript_id = ? AND speaker = ?",
+  );
   const SEGMENT_COLS = `id, transcript_id AS transcriptId, speaker,
     start_ms AS startMs, end_ms AS endMs, text`;
   const listSegments = db.prepare(
@@ -1924,6 +1934,11 @@ export function openStore(path: string): Store {
       const res = updTranscriptTitle.run(patch.title, sub, id);
       if (res.changes === 0) return undefined;
       return getTranscript.get(sub, id) as unknown as TranscribeTranscriptRow;
+    },
+    renameTranscribeSpeaker: (sub, transcriptId, from, to) => {
+      if (!getTranscript.get(sub, transcriptId)) return false;
+      updSegmentSpeaker.run(to, transcriptId, from);
+      return true;
     },
     deleteTranscribeTranscript: (sub, id) => {
       db.exec("BEGIN");

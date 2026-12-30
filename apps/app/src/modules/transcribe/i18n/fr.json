@@ -50,7 +50,9 @@
     "back": "Retour",
     "delete": "Supprimer",
     "unknownSpeaker": "Inconnu",
-    "speakers": "locuteurs"
+    "speakers": "locuteurs",
+    "renameSpeaker": "Renommer le locuteur",
+    "speakerName": "Nom du locuteur"
   },
   "dictation": {
     "title": "Dictée",

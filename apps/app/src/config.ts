@@ -36,6 +36,19 @@ export const config = {
     .filter(Boolean),
 };
 
+/** Desktop only: user-set BFF URL persisted in the webview (login page). Wins over VITE_API_URL. */
+const API_URL_KEY = "einring.apiUrl";
+const storedApiUrl = isDesktop ? window.localStorage.getItem(API_URL_KEY) : null;
+config.apiUrl = (storedApiUrl?.trim() || config.apiUrl).replace(/\/+$/, "");
+
+/** Set or clear (null/empty) the desktop BFF URL override and apply it immediately. */
+export function setApiUrlOverride(url: string | null): void {
+  const trimmed = url?.trim() ?? "";
+  if (trimmed) window.localStorage.setItem(API_URL_KEY, trimmed);
+  else window.localStorage.removeItem(API_URL_KEY);
+  config.apiUrl = (trimmed || ((env.VITE_API_URL as string | undefined) ?? "")).replace(/\/+$/, "");
+}
+
 export function redirectUri(): string {
   if (isDesktop) return config.desktopRedirectUri;
   return isNative ? config.nativeRedirectUri : `${window.location.origin}${config.webRedirectPath}`;

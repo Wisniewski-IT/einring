@@ -25,7 +25,7 @@ pub const SPECS: &[ModelSpec] = &[
     ModelSpec {
         id: "asr-orukeet",
         url: "https://huggingface.co/oruk/orukeet/resolve/main/onnx/sherpa-onnx-orukeet-v0.1.0-int8.tar.bz2",
-        sha256: Some("c4ad85bbfb0835167c097dedcec0bb3f50cc468edfe7e690442e2221427b95bf"),
+        sha256: Some("f9191f30178cc9122ce2f023bf9fefafc822028307b0efa4caff645ba3fe8d0a"),
         archive: true,
     },
     ModelSpec {

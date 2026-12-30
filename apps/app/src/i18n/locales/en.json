@@ -26,7 +26,12 @@
     "completing": "Completing sign-in…",
     "failed": "Sign-in failed: {{reason}}",
     "signedInAs": "Signed in as {{name}}",
-    "missingConfig": "Missing configuration: {{keys}}. Copy apps/app/.env.example to .env.local and add values."
+    "missingConfig": "Missing configuration: {{keys}}. Copy apps/app/.env.example to .env.local and add values.",
+    "serverUrl": "Server",
+    "serverUrlHint": "Einring server (BFF) address. Empty = build default.",
+    "serverUrlSave": "Save",
+    "serverUrlSaved": "Saved.",
+    "serverUrlReset": "Reset"
   },
   "theme": {
     "label": "Theme",

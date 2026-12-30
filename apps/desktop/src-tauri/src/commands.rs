@@ -9,7 +9,7 @@ use anyhow::Context;
 use serde::Serialize;
 use std::path::PathBuf;
 use std::str::FromStr;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut};
@@ -26,6 +26,9 @@ pub struct AppState {
     pub diarizer: Mutex<Option<Diarizer>>,
     pub hotkey: Mutex<String>,
     pub settings_path: PathBuf,
+    /// Generation counter for OIDC loopback logins: a new attempt supersedes
+    /// any still-blocked earlier one so the port is freed for the retry.
+    pub login_gen: AtomicU64,
 }
 
 /// Audio that failed transcription and awaits a manual retry/discard decision.

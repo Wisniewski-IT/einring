@@ -2582,6 +2582,21 @@ export function useRenameTranscribeTranscript() {
   });
 }
 
+export function useRenameTranscribeSpeaker() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: number; from: string; to: string | null }) =>
+      api.patch<{ segments: TranscribeTranscriptDetail["segments"] }>(
+        `/transcribe/transcripts/${input.id}/speakers`,
+        { from: input.from, to: input.to },
+      ),
+    onSuccess: (_res, input) => {
+      void qc.invalidateQueries({ queryKey: keys.transcribeTranscript(input.id) });
+    },
+  });
+}
+
 export function useDeleteTranscribeTranscript() {
   const api = useApi();
   const qc = useQueryClient();

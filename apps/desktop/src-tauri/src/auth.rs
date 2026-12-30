@@ -5,7 +5,11 @@
 
 use std::io::{BufRead, BufReader, Write};
 use std::net::TcpListener;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
+use tauri::{AppHandle, Manager};
+
+use crate::commands::AppState;
 
 const LOGIN_TIMEOUT: Duration = Duration::from_secs(600);
 const READ_TIMEOUT: Duration = Duration::from_secs(10);
@@ -13,15 +17,42 @@ const READ_TIMEOUT: Duration = Duration::from_secs(10);
 const RESPONSE: &str = "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\nconnection: close\r\n\r\n<!doctype html><title>Einring</title><p>Sign-in complete — you can return to Einring.</p>";
 
 #[tauri::command]
-pub async fn oidc_loopback_login(url: String, port: u16) -> Result<String, String> {
-    tauri::async_runtime::spawn_blocking(move || loopback_login(&url, port))
+pub async fn oidc_loopback_login(
+    url: String,
+    port: u16,
+    app: AppHandle,
+) -> Result<String, String> {
+    // Each attempt supersedes the previous blocked one, freeing the port.
+    let gen = app.state::<AppState>().login_gen.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || loopback_login(&url, port, &app, gen))
         .await
         .map_err(|e| e.to_string())?
 }
 
-fn loopback_login(url: &str, port: u16) -> Result<String, String> {
-    let listener = TcpListener::bind(("127.0.0.1", port))
-        .map_err(|e| format!("cannot bind loopback port {port}: {e}"))?;
+fn loopback_login(
+    url: &str,
+    port: u16,
+    app: &AppHandle,
+    gen: u64,
+) -> Result<String, String> {
+    let state = app.state::<AppState>();
+    // A superseded attempt releases the port asynchronously — retry the bind
+    // briefly instead of failing instantly on EADDRINUSE.
+    let listener = {
+        let mut tries = 0;
+        loop {
+            match TcpListener::bind(("127.0.0.1", port)) {
+                Ok(l) => break l,
+                Err(e) => {
+                    tries += 1;
+                    if tries > 30 || state.login_gen.load(Ordering::SeqCst) != gen {
+                        return Err(format!("cannot bind loopback port {port}: {e}"));
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                }
+            }
+        }
+    };
     open::that(url).map_err(|e| format!("failed to open system browser: {e}"))?;
 
     listener
@@ -31,6 +62,9 @@ fn loopback_login(url: &str, port: u16) -> Result<String, String> {
     loop {
         if Instant::now() > deadline {
             return Err("login timed out".into());
+        }
+        if state.login_gen.load(Ordering::SeqCst) != gen {
+            return Err("superseded by a newer login attempt".into());
         }
         let mut stream = match listener.accept() {
             Ok((s, _)) => s,

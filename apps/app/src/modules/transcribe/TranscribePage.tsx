@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -14,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import {
   useDeleteTranscribeTranscript,
+  useRenameTranscribeSpeaker,
   useSaveTranscribeTranscript,
   useTranscribeSettings,
   useTranscribeTranscript,
@@ -287,6 +290,17 @@ function PendingRetryCard() {
   );
 }
 
+function formatBytes(n: number): string {
+  const units = ["B", "KiB", "MiB", "GiB"];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${units[i]}`;
+}
+
 function ModelsCard() {
   const { t } = useTranslation();
   const [models, setModels] = useState<ModelStatus[] | null>(null);
@@ -311,8 +325,8 @@ function ModelsCard() {
     void refresh();
     void tauriBridge
       .onModelProgress((p) => {
-        if (!cancelled)
-          setProgress((old) => ({ ...old, [p.id]: { done: p.done, total: p.total } }));
+        // Downloads run sequentially — only the latest event's model is active.
+        if (!cancelled) setProgress({ [p.id]: { done: p.done, total: p.total } });
       })
       .then((u) => {
         if (cancelled) void u();
@@ -349,6 +363,9 @@ function ModelsCard() {
       <CardContent className="stack">
         {models.map((m) => {
           const p = progress[m.id];
+          // `models` is a snapshot taken before the download started — live
+          // progress events are the source of truth for the downloading state.
+          const downloading = m.state === "downloading" || (p !== undefined && m.state !== "ready");
           const pct =
             p?.total && p.total > 0 ? Math.min(100, Math.round((p.done / p.total) * 100)) : null;
           return (
@@ -357,13 +374,22 @@ function ModelsCard() {
                 <div>{t(`modules.transcribe.models.${m.id}`)}</div>
                 <div className="muted">
                   {m.state === "ready" && t("modules.transcribe.models.ready")}
-                  {m.state === "missing" && t("modules.transcribe.models.missing")}
-                  {m.state === "downloading" &&
-                    (pct !== null ? `${pct}%` : `${Math.floor((p?.done ?? 0) / 1024 / 1024)} MiB`)}
+                  {m.state === "missing" && !downloading && t("modules.transcribe.models.missing")}
+                  {downloading &&
+                    (pct !== null
+                      ? `${pct}% · ${formatBytes(p?.done ?? 0)} / ${formatBytes(p?.total ?? 0)}`
+                      : `${formatBytes(p?.done ?? 0)} downloaded`)}
                   {m.state === "error" && (m.error ?? t("modules.transcribe.models.error"))}
                 </div>
+                {downloading && (
+                  <Progress
+                    className="mt-1"
+                    value={pct ?? undefined}
+                    indeterminate={pct === null}
+                  />
+                )}
               </div>
-              {m.state !== "ready" && m.state !== "downloading" && (
+              {!downloading && m.state !== "ready" && (
                 <Button
                   variant="outlined"
                   size="sm"
@@ -386,6 +412,54 @@ function ModelsCard() {
         {error && <div className="alert alert--danger">{error}</div>}
       </CardContent>
     </Card>
+  );
+}
+
+/** Click-to-edit speaker label: commits on Enter/blur, cancels on Escape. */
+function SpeakerLabel({ transcriptId, speaker }: { transcriptId: number; speaker: string }) {
+  const { t } = useTranslation();
+  const rename = useRenameTranscribeSpeaker();
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(speaker);
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        className="muted"
+        style={{ font: "inherit", padding: 0, textDecoration: "underline dotted" }}
+        title={t("modules.transcribe.list.renameSpeaker")}
+        onClick={() => {
+          setValue(speaker);
+          setEditing(true);
+        }}
+      >
+        {speaker}
+      </button>
+    );
+  }
+
+  const commit = () => {
+    const next = value.trim();
+    setEditing(false);
+    if (next !== speaker) {
+      rename.mutate({ id: transcriptId, from: speaker, to: next || null });
+    }
+  };
+
+  return (
+    <Input
+      autoFocus
+      value={value}
+      placeholder={t("modules.transcribe.list.speakerName")}
+      className="h-6 w-36 px-1 text-xs"
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") commit();
+        if (e.key === "Escape") setEditing(false);
+      }}
+    />
   );
 }
 
@@ -429,8 +503,12 @@ function TranscriptDetail({ id, onBack }: { id: number; onBack: () => void }) {
           <div key={s.id} className="status-item" style={{ alignItems: "start" }}>
             <div className="grow">
               <div className="muted" style={{ fontSize: "0.85em" }}>
-                {s.speaker ?? t("modules.transcribe.list.unknownSpeaker")} ·{" "}
-                {formatClock(s.startMs)}–{formatClock(s.endMs)}
+                {s.speaker ? (
+                  <SpeakerLabel transcriptId={id} speaker={s.speaker} />
+                ) : (
+                  t("modules.transcribe.list.unknownSpeaker")
+                )}{" "}
+                · {formatClock(s.startMs)}–{formatClock(s.endMs)}
               </div>
               <div>{s.text}</div>
             </div>

@@ -1,9 +1,36 @@
 import { App as CapApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 import { invoke } from "@tauri-apps/api/core";
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { OidcClient, UserManager, WebStorageStateStore } from "oidc-client-ts";
 import { config, isDesktop, isNative, redirectUri } from "~/config";
 import { loadInstanceConfig } from "~/instance";
+
+/**
+ * Desktop: Authentik does not emit CORS headers for the Tauri webview origin
+ * (`http://tauri.localhost`), so `oidc-client-ts`'s discovery/token fetches
+ * would fail with "Failed to fetch". Route requests to the issuer origin
+ * through `tauri-plugin-http`, which performs them Rust-side without CORS.
+ */
+function installDesktopFetch(): void {
+  if (!isDesktop || (window as { __einringTauriFetch?: boolean }).__einringTauriFetch) return;
+  const orig = window.fetch.bind(window);
+  window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    let issuerOrigin = "";
+    try {
+      issuerOrigin = new URL(config.authentikIssuer).origin;
+    } catch {
+      // issuer not configured yet — fall through to the webview fetch
+    }
+    if (issuerOrigin && url.startsWith(issuerOrigin)) {
+      return tauriFetch(input as string, init) as Promise<Response>;
+    }
+    return orig(input, init);
+  }) as typeof fetch;
+  (window as { __einringTauriFetch?: boolean }).__einringTauriFetch = true;
+}
+installDesktopFetch();
 
 function buildSettings() {
   return {
