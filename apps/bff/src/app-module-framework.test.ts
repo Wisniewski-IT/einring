@@ -41,6 +41,7 @@ describe("module framework", () => {
         { id: "eintime", version: "0.1.0", requires: [] },
         { id: "einpill", version: "0.6.0", requires: [] },
         { id: "einnote", version: "0.3.0", requires: [] },
+        { id: "transcribe", version: "0.1.0", requires: [] },
       ],
       requiredServices: ["nextcloud"],
     });

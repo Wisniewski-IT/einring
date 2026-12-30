@@ -1474,3 +1474,61 @@ export interface EinnoteSyncResponse {
 export interface EinnoteSyncAllResponse {
   results: { sourceId: string; result: EinnoteSyncResult }[];
 }
+
+// --- transcribe (spec +wit/specs/einring/transcribe) ---
+
+export interface TranscribeTranscript {
+  id: number;
+  sub: string;
+  title: string;
+  language: string | null;
+  durationMs: number | null;
+  backend: string;
+  createdAt: string;
+  segmentCount: number;
+  speakerCount: number;
+}
+
+export interface TranscribeSegment {
+  id: number;
+  transcriptId: number;
+  speaker: string | null;
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
+export interface TranscribeTranscriptDetail {
+  transcript: TranscribeTranscript;
+  segments: TranscribeSegment[];
+}
+
+export interface TranscribeTranscriptInput {
+  title?: string;
+  language?: string | null;
+  durationMs?: number;
+  backend: "local" | "cloud";
+  segments: {
+    speaker?: string | null;
+    startMs: number;
+    endMs: number;
+    text: string;
+  }[];
+}
+
+export interface TranscribeSettings {
+  backend: "auto" | "local" | "cloud";
+  cloud: {
+    configured: boolean;
+    hasOwnCredential: boolean;
+    endpoint: string | null;
+    deploymentKeyConfigured: boolean;
+  };
+}
+
+export interface TranscribeSettingsInput {
+  backend?: "auto" | "local" | "cloud";
+  apiKey?: string;
+  endpoint?: string | null;
+  clearCredential?: boolean;
+}

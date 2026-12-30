@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := build
 
-.PHONY: install build run dev deploy test lint typecheck tokens android sync android-open
+.PHONY: install build run dev deploy test lint typecheck tokens android sync android-open desktop-dev desktop-build
 
 # Make is a thin, memorable facade; pnpm scripts remain the canonical commands.
 install:
@@ -49,6 +49,14 @@ sync:
 
 android-open:
 	pnpm --filter @einring/app android:open
+
+# Tauri desktop shell (Windows-first, spec +wit/specs/einring/transcribe).
+# `tauri dev`/`build` run the app build via beforeDev/beforeBuildCommand.
+desktop-dev:
+	pnpm --filter @einring/desktop dev
+
+desktop-build:
+	pnpm --filter @einring/desktop build
 
 # Install the versioned pre-commit secret-scan hook into .git/hooks.
 .PHONY: hooks

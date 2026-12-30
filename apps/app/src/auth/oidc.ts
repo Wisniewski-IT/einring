@@ -1,7 +1,8 @@
 import { App as CapApp } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { invoke } from "@tauri-apps/api/core";
 import { OidcClient, UserManager, WebStorageStateStore } from "oidc-client-ts";
-import { config, isNative, redirectUri } from "~/config";
+import { config, isDesktop, isNative, redirectUri } from "~/config";
 import { loadInstanceConfig } from "~/instance";
 
 function buildSettings() {
@@ -12,7 +13,7 @@ function buildSettings() {
     post_logout_redirect_uri: isNative ? config.nativeRedirectUri : window.location.origin,
     response_type: "code",
     scope: "openid profile email",
-    automaticSilentRenew: !isNative,
+    automaticSilentRenew: !isNative && !isDesktop,
     userStore: new WebStorageStateStore({ store: window.localStorage }),
     stateStore: new WebStorageStateStore({ store: window.localStorage }),
   };
@@ -42,8 +43,24 @@ export function getUserManager(): Promise<UserManager> {
  * Web: full-page redirect to Authentik; `/auth/callback` completes it.
  * Native: Authentik opens in the system browser (Custom Tab); Android hands `einring://auth/callback?...`
  * back to the app via `appUrlOpen`, which we feed to `signinCallback`.
+ * Desktop (Tauri): Authentik opens in the system browser; the Rust loopback listener on
+ * `config.desktopRedirectUri`'s port captures the redirect and hands the callback URL to `signinCallback`.
  */
 export async function login(returnTo = "/"): Promise<void> {
+  if (isDesktop) {
+    const client = new OidcClient(await resolveSettings());
+    const request = await client.createSigninRequest({
+      state: { returnTo },
+      request_type: "si:r",
+    });
+    const port = Number(new URL(config.desktopRedirectUri).port);
+    const callbackUrl = await invoke<string>("oidc_loopback_login", {
+      url: request.url,
+      port,
+    });
+    await (await getUserManager()).signinCallback(callbackUrl);
+    return;
+  }
   if (!isNative) {
     await (await getUserManager()).signinRedirect({ state: { returnTo } });
     return;
@@ -58,7 +75,8 @@ export async function login(returnTo = "/"): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-  if (isNative) {
+  // Desktop: local sign-out only — the OP session ends via the web app's logout.
+  if (isNative || isDesktop) {
     await (await getUserManager()).removeUser();
     return;
   }

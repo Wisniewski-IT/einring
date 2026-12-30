@@ -112,6 +112,11 @@ import type {
   TalkMessages,
   TalkRooms,
   TalkStatus,
+  TranscribeSettings,
+  TranscribeSettingsInput,
+  TranscribeTranscript,
+  TranscribeTranscriptDetail,
+  TranscribeTranscriptInput,
   WikiAskResult,
   WikiIndexResult,
   WikiLlmStatus,
@@ -183,6 +188,9 @@ export const keys = {
   navidromePlaylists: ["einmusic", "navidrome", "playlists"] as const,
   navidromePlaylist: (id: string) => ["einmusic", "navidrome", "playlist", id] as const,
   musicdlJobs: ["musicdl", "jobs"] as const,
+  transcribeTranscripts: ["transcribe", "transcripts"] as const,
+  transcribeTranscript: (id: number) => ["transcribe", "transcript", id] as const,
+  transcribeSettings: ["transcribe", "settings"] as const,
 };
 
 /** Enabled modules per the BFF registry — the source of truth for routes and nav (D33). */
@@ -2522,4 +2530,85 @@ export function useEinnoteTtsFetch() {
     (text: string, voice: string) => api.postBlob("/einnote/tts/synthesize", { text, voice }),
     [api],
   );
+}
+
+// --- transcribe (spec +wit/specs/einring/transcribe) ---
+
+export function useTranscribeTranscripts(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.transcribeTranscripts,
+    queryFn: ({ signal }) =>
+      api.get<{ transcripts: TranscribeTranscript[] }>("/transcribe/transcripts", signal),
+    enabled,
+    select: (res) => res.transcripts,
+  });
+}
+
+export function useTranscribeTranscript(id: number | null) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.transcribeTranscript(id ?? 0),
+    queryFn: ({ signal }) =>
+      api.get<TranscribeTranscriptDetail>(`/transcribe/transcripts/${id}`, signal),
+    enabled: id !== null,
+  });
+}
+
+export function useSaveTranscribeTranscript() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TranscribeTranscriptInput) =>
+      api.post<TranscribeTranscriptDetail>("/transcribe/transcripts", input),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.transcribeTranscripts });
+    },
+  });
+}
+
+export function useRenameTranscribeTranscript() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: number; title: string }) =>
+      api.patch<{ transcript: TranscribeTranscript }>(`/transcribe/transcripts/${input.id}`, {
+        title: input.title,
+      }),
+    onSuccess: (_res, input) => {
+      void qc.invalidateQueries({ queryKey: keys.transcribeTranscripts });
+      void qc.invalidateQueries({ queryKey: keys.transcribeTranscript(input.id) });
+    },
+  });
+}
+
+export function useDeleteTranscribeTranscript() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete<{ deleted: boolean }>(`/transcribe/transcripts/${id}`),
+    onSuccess: (_res, id) => {
+      qc.removeQueries({ queryKey: keys.transcribeTranscript(id) });
+      void qc.invalidateQueries({ queryKey: keys.transcribeTranscripts });
+    },
+  });
+}
+
+export function useTranscribeSettings(enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: keys.transcribeSettings,
+    queryFn: ({ signal }) => api.get<TranscribeSettings>("/transcribe/settings", signal),
+    enabled,
+  });
+}
+
+export function useSaveTranscribeSettings() {
+  const api = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: TranscribeSettingsInput) =>
+      api.put<TranscribeSettings>("/transcribe/settings", input),
+    onSuccess: (res) => qc.setQueryData(keys.transcribeSettings, res),
+  });
 }

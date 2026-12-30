@@ -1,0 +1,82 @@
+{
+  "nav": "Transcription",
+  "title": "Transcription",
+  "intro": "Transcribe meeting recordings (microphone + system audio) and dictation, stored with speaker labels.",
+  "backend": {
+    "label": "Speech input",
+    "auto": "Automatic",
+    "local": "On-device",
+    "cloud": "Cloud",
+    "cloudMissing": "no key configured"
+  },
+  "record": {
+    "title": "Record meeting",
+    "hint": "Captures microphone and system audio simultaneously. The audio file is deleted after transcription.",
+    "start": "Start recording",
+    "stop": "Stop recording",
+    "liveHint": "Recording …",
+    "saved": "Transcript saved."
+  },
+  "progress": {
+    "preparing": "Preparing",
+    "transcribing": "Transcribing",
+    "diarizing": "Speaker diarization",
+    "aligning": "Alignment"
+  },
+  "retry": {
+    "title": "Retry transcription",
+    "hint": "The recording is still available because the last processing attempt failed. Pick a backend and retry – or discard the recording.",
+    "working": "Processing …",
+    "retry": "Retry",
+    "discard": "Discard recording"
+  },
+  "models": {
+    "title": "Speech models",
+    "hint": "On-device models for transcription and speaker diarization. Downloaded on first use.",
+    "asr-orukeet": "Speech recognition (Orukeet)",
+    "diarization-segmentation": "Speaker segmentation",
+    "speaker-embedding": "Speaker embeddings",
+    "ready": "Ready",
+    "missing": "Not installed",
+    "downloading": "Downloading …",
+    "error": "Error",
+    "download": "Download",
+    "downloadAll": "Download all"
+  },
+  "list": {
+    "title": "Transcripts",
+    "empty": "No transcripts yet.",
+    "back": "Back",
+    "delete": "Delete",
+    "unknownSpeaker": "Unknown",
+    "speakers": "speakers"
+  },
+  "dictation": {
+    "title": "Dictation",
+    "refused": "Dictation is not available during a meeting recording.",
+    "recordingHint": "Dictating …",
+    "stop": "Stop",
+    "copy": "Copy",
+    "copied": "Copied",
+    "close": "Close"
+  },
+  "settings": {
+    "title": "Transcription",
+    "hint": "Default backend, own cloud key and the global dictation hotkey.",
+    "saved": "Saved.",
+    "cloudTitle": "Cloud speech input",
+    "deploymentKey": "A deployment-wide key is configured.",
+    "noDeploymentKey": "No deployment-wide key – your own key is required.",
+    "apiKey": "API key",
+    "apiKeySet": "Key stored – enter a new one to replace",
+    "apiKeyEmpty": "No own key",
+    "endpoint": "Endpoint (optional)",
+    "endpointHint": "Leave empty to use the default endpoint.",
+    "save": "Save",
+    "clearCredential": "Remove own key",
+    "hotkeyTitle": "Dictation hotkey",
+    "hotkeyHint": "Global hotkey to start/stop dictation (e.g. Ctrl+Shift+Space).",
+    "hotkey": "Hotkey",
+    "hotkeySaved": "Hotkey saved."
+  }
+}

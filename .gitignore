@@ -279,3 +279,6 @@ apps/app/ios/App/App/config.xml
 
 # The generic *.jar rule above must not swallow the Gradle wrapper
 !**/gradle/wrapper/gradle-wrapper.jar
+
+# Tauri desktop shell
+/apps/desktop/src-tauri/gen/

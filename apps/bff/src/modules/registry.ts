@@ -29,6 +29,7 @@ import { settingsModule } from "./settings.js";
 import { stalwartModule } from "./stalwart.js";
 import { tablesModule } from "./tables.js";
 import { talkModule } from "./talk.js";
+import { transcribeModule } from "./transcribe.js";
 import { trekModule } from "./trek.js";
 import type { BffModule } from "./types.js";
 import { wikiModule } from "./wiki.js";
@@ -77,6 +78,7 @@ const bffModules: BffModule[] = [
   eintimeModule,
   einpillModule,
   einnoteModule,
+  transcribeModule,
 ];
 
 /** `MODULE_<ID>_` env prefix for a module id (`monitor-hub` → `MODULE_MONITOR_HUB_`). */

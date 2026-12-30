@@ -7,9 +7,10 @@ import { useModuleRegistry } from "~/api/hooks";
 import { AuthProvider, useAuth } from "~/auth/AuthProvider";
 import { Layout } from "~/components/Layout";
 import { NextcloudConnect } from "~/components/NextcloudConnect";
-import { config } from "~/config";
+import { config, isDesktop } from "~/config";
 import { isEmbedded } from "~/embedded";
 import { type AppModule, resolveAppModules } from "~/modules";
+import { DictationPanel } from "~/modules/transcribe/DictationPanel";
 import { CallbackPage } from "~/pages/CallbackPage";
 import { LoginPage } from "~/pages/LoginPage";
 import { ThemeProvider } from "~/theme/ThemeProvider";
@@ -110,7 +111,12 @@ function Routing() {
     );
   }
   if (!router) return <p className="muted">{t("auth.loading")}</p>;
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <RouterProvider router={router} />
+      {isDesktop && user && <DictationPanel />}
+    </>
+  );
 }
 
 export function App() {

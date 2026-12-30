@@ -265,6 +265,27 @@ export interface EinnoteNoteRow {
   createdAt: string;
   updatedAt: string;
 }
+/** A stored meeting transcript (spec transcribe): metadata only — segments live in transcribe_segments. */
+export interface TranscribeTranscriptRow {
+  id: number;
+  sub: string;
+  title: string;
+  language: string | null;
+  durationMs: number | null;
+  backend: string;
+  createdAt: string;
+}
+
+/** One speaker-labelled segment of a transcript; times in milliseconds. */
+export interface TranscribeSegmentRow {
+  id: number;
+  transcriptId: number;
+  speaker: string | null;
+  startMs: number;
+  endMs: number;
+  text: string;
+}
+
 interface EinnoteConflictRow {
   id: string;
   sub: string;
@@ -512,6 +533,30 @@ export interface Store {
   ): EinnoteConflictRow;
   getEinnoteConflict(sub: string, noteId: string): EinnoteConflictRow | undefined;
   deleteEinnoteConflict(sub: string, noteId: string): void;
+  /** transcribe (spec transcribe): transcript + speaker-segment CRUD, scoped per sub. */
+  createTranscribeTranscript(
+    sub: string,
+    t: { title: string; language?: string | null; durationMs?: number | null; backend: string },
+  ): TranscribeTranscriptRow;
+  /** Newest-first; each row carries segmentCount + distinct speakerCount for the list view. */
+  listTranscribeTranscripts(
+    sub: string,
+  ): (TranscribeTranscriptRow & { segmentCount: number; speakerCount: number })[];
+  getTranscribeTranscript(sub: string, id: number): TranscribeTranscriptRow | undefined;
+  /** Ordered by startMs; caller must own the transcript. */
+  listTranscribeSegments(transcriptId: number): TranscribeSegmentRow[];
+  /** Bulk insert of a transcript's segments (single transaction). */
+  addTranscribeSegments(
+    transcriptId: number,
+    segments: { speaker?: string | null; startMs: number; endMs: number; text: string }[],
+  ): void;
+  updateTranscribeTranscript(
+    sub: string,
+    id: number,
+    patch: { title?: string },
+  ): TranscribeTranscriptRow | undefined;
+  /** Deletes the transcript and its segments atomically; false when the sub doesn't own `id`. */
+  deleteTranscribeTranscript(sub: string, id: number): boolean;
   close(): void;
 }
 
@@ -756,6 +801,25 @@ CREATE TABLE IF NOT EXISTS einnote_conflicts (
   detected_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS einnote_conflicts_sub ON einnote_conflicts(sub, note_id);
+CREATE TABLE IF NOT EXISTS transcribe_transcripts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  sub TEXT NOT NULL,
+  title TEXT NOT NULL,
+  language TEXT,
+  duration_ms INTEGER,
+  backend TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS transcribe_transcripts_sub ON transcribe_transcripts(sub, id);
+CREATE TABLE IF NOT EXISTS transcribe_segments (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  transcript_id INTEGER NOT NULL,
+  speaker TEXT,
+  start_ms INTEGER NOT NULL,
+  end_ms INTEGER NOT NULL,
+  text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS transcribe_segments_t ON transcribe_segments(transcript_id, start_ms);
 `;
 
 /** Additive migrations for existing databases (SCHEMA covers fresh ones). */
@@ -1220,6 +1284,40 @@ export function openStore(path: string): Store {
        updated_at = datetime('now')`);
   const getEinnoteConflict = db.prepare(
     `SELECT ${EINNOTE_CONFLICT_COLS} FROM einnote_conflicts WHERE sub = ? AND note_id = ?`,
+  );
+
+  const TRANSCRIPT_COLS = `id, sub, title, language, duration_ms AS durationMs,
+    backend, created_at AS createdAt`;
+  const putTranscript = db.prepare(
+    `INSERT INTO transcribe_transcripts (sub, title, language, duration_ms, backend)
+     VALUES (?, ?, ?, ?, ?)`,
+  );
+  const getTranscript = db.prepare(
+    `SELECT ${TRANSCRIPT_COLS} FROM transcribe_transcripts WHERE sub = ? AND id = ?`,
+  );
+  const listTranscripts = db.prepare(
+    `SELECT ${TRANSCRIPT_COLS.split(", ")
+      .map((c) => `t.${c.trim()}`)
+      .join(", ")},
+       (SELECT COUNT(*) FROM transcribe_segments s WHERE s.transcript_id = t.id) AS segmentCount,
+       (SELECT COUNT(DISTINCT s.speaker) FROM transcribe_segments s
+         WHERE s.transcript_id = t.id AND s.speaker IS NOT NULL) AS speakerCount
+     FROM transcribe_transcripts t WHERE t.sub = ? ORDER BY t.id DESC`,
+  );
+  const updTranscriptTitle = db.prepare(
+    "UPDATE transcribe_transcripts SET title = ? WHERE sub = ? AND id = ?",
+  );
+  const delTranscriptSegments = db.prepare(
+    "DELETE FROM transcribe_segments WHERE transcript_id = ?",
+  );
+  const delTranscript = db.prepare("DELETE FROM transcribe_transcripts WHERE sub = ? AND id = ?");
+  const putSegment = db.prepare(
+    "INSERT INTO transcribe_segments (transcript_id, speaker, start_ms, end_ms, text) VALUES (?, ?, ?, ?, ?)",
+  );
+  const SEGMENT_COLS = `id, transcript_id AS transcriptId, speaker,
+    start_ms AS startMs, end_ms AS endMs, text`;
+  const listSegments = db.prepare(
+    `SELECT ${SEGMENT_COLS} FROM transcribe_segments WHERE transcript_id = ? ORDER BY start_ms, id`,
   );
 
   const escapeLike = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -1785,6 +1883,64 @@ export function openStore(path: string): Store {
     getEinnoteConflict: (sub, noteId) =>
       getEinnoteConflict.get(sub, noteId) as unknown as EinnoteConflictRow | undefined,
     deleteEinnoteConflict: (sub, noteId) => void delEinnoteConflict.run(sub, noteId),
+    createTranscribeTranscript: (sub, t) => {
+      const res = putTranscript.run(
+        sub,
+        t.title,
+        t.language ?? null,
+        t.durationMs ?? null,
+        t.backend,
+      );
+      return getTranscript.get(
+        sub,
+        Number(res.lastInsertRowid),
+      ) as unknown as TranscribeTranscriptRow;
+    },
+    listTranscribeTranscripts: (sub) =>
+      listTranscripts.all(sub) as unknown as (TranscribeTranscriptRow & {
+        segmentCount: number;
+        speakerCount: number;
+      })[],
+    getTranscribeTranscript: (sub, id) =>
+      getTranscript.get(sub, id) as unknown as TranscribeTranscriptRow | undefined,
+    listTranscribeSegments: (transcriptId) =>
+      listSegments.all(transcriptId) as unknown as TranscribeSegmentRow[],
+    addTranscribeSegments: (transcriptId, segments) => {
+      db.exec("BEGIN");
+      try {
+        for (const s of segments) {
+          putSegment.run(transcriptId, s.speaker ?? null, s.startMs, s.endMs, s.text);
+        }
+        db.exec("COMMIT");
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
+    updateTranscribeTranscript: (sub, id, patch) => {
+      if (patch.title === undefined) {
+        return getTranscript.get(sub, id) as unknown as TranscribeTranscriptRow | undefined;
+      }
+      const res = updTranscriptTitle.run(patch.title, sub, id);
+      if (res.changes === 0) return undefined;
+      return getTranscript.get(sub, id) as unknown as TranscribeTranscriptRow;
+    },
+    deleteTranscribeTranscript: (sub, id) => {
+      db.exec("BEGIN");
+      try {
+        const res = delTranscript.run(sub, id);
+        if (res.changes === 0) {
+          db.exec("ROLLBACK");
+          return false;
+        }
+        delTranscriptSegments.run(id);
+        db.exec("COMMIT");
+        return true;
+      } catch (err) {
+        db.exec("ROLLBACK");
+        throw err;
+      }
+    },
     close: () => db.close(),
   };
 }

@@ -1,0 +1,14 @@
+{
+  "name": "@einring/desktop",
+  "version": "0.3.3",
+  "private": true,
+  "description": "einring desktop shell (Tauri 2) hosting the apps/app build.",
+  "scripts": {
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.13.1"
+  }
+}

@@ -22,6 +22,8 @@ export interface AppModule {
   version?: string;
   /** Module consumes `/api/<id>/*` and is gated by the BFF registry. */
   hasBackend?: boolean;
+  /** Only visible inside the Tauri desktop shell (FR-008, spec transcribe). */
+  desktopOnly?: boolean;
   /**
    * Navigation entry; `i18nKey` is absolute, convention `modules.<id>.nav`.
    * `group` is a `nav.group.*` i18n key bucketing the module into a nav accordion section (D53).

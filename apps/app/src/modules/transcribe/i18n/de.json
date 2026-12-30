@@ -1,0 +1,82 @@
+{
+  "nav": "Transkription",
+  "title": "Transkription",
+  "intro": "Aufnahmen von Meetings (Mikrofon + Systemaudio) und Diktate transkribieren, mit Sprecher-Erkennung speichern.",
+  "backend": {
+    "label": "Spracheingabe",
+    "auto": "Automatisch",
+    "local": "Auf dem Gerät",
+    "cloud": "Cloud",
+    "cloudMissing": "kein Schlüssel konfiguriert"
+  },
+  "record": {
+    "title": "Meeting aufnehmen",
+    "hint": "Nimmt Mikrofon und Systemaudio gleichzeitig auf. Die Audio-Datei wird nach der Transkription gelöscht.",
+    "start": "Aufnahme starten",
+    "stop": "Aufnahme beenden",
+    "liveHint": "Aufnahme läuft …",
+    "saved": "Transkript gespeichert."
+  },
+  "progress": {
+    "preparing": "Aufbereitung",
+    "transcribing": "Transkribieren",
+    "diarizing": "Sprechererkennung",
+    "aligning": "Zuordnung"
+  },
+  "retry": {
+    "title": "Transkription erneut versuchen",
+    "hint": "Die Aufnahme ist noch vorhanden, weil die letzte Verarbeitung fehlgeschlagen ist. Wähle ein Backend und starte erneut – oder verwirf die Aufnahme.",
+    "working": "Verarbeitung …",
+    "retry": "Erneut versuchen",
+    "discard": "Aufnahme verwerfen"
+  },
+  "models": {
+    "title": "Sprachmodelle",
+    "hint": "On-Device-Modelle für Transkription und Sprechererkennung. Werden nach dem ersten Start heruntergeladen.",
+    "asr-orukeet": "Spracherkennung (Orukeet)",
+    "diarization-segmentation": "Sprecher-Segmentierung",
+    "speaker-embedding": "Sprecher-Embeddings",
+    "ready": "Bereit",
+    "missing": "Nicht installiert",
+    "downloading": "Wird heruntergeladen …",
+    "error": "Fehler",
+    "download": "Herunterladen",
+    "downloadAll": "Alle herunterladen"
+  },
+  "list": {
+    "title": "Transkripte",
+    "empty": "Noch keine Transkripte.",
+    "back": "Zurück",
+    "delete": "Löschen",
+    "unknownSpeaker": "Unbekannt",
+    "speakers": "Sprecher"
+  },
+  "dictation": {
+    "title": "Diktat",
+    "refused": "Während einer Meeting-Aufnahme ist Diktat nicht möglich.",
+    "recordingHint": "Diktat läuft …",
+    "stop": "Stopp",
+    "copy": "Kopieren",
+    "copied": "Kopiert",
+    "close": "Schließen"
+  },
+  "settings": {
+    "title": "Transkription",
+    "hint": "Standard-Backend, eigener Cloud-Schlüssel und der globale Diktat-Hotkey.",
+    "saved": "Gespeichert.",
+    "cloudTitle": "Cloud-Spracheingabe",
+    "deploymentKey": "Ein deployment-weiter Schlüssel ist konfiguriert.",
+    "noDeploymentKey": "Kein deployment-weiter Schlüssel – eigener Schlüssel erforderlich.",
+    "apiKey": "API-Schlüssel",
+    "apiKeySet": "Schlüssel gespeichert – zum Ersetzen neu eingeben",
+    "apiKeyEmpty": "Kein eigener Schlüssel",
+    "endpoint": "Endpunkt (optional)",
+    "endpointHint": "Leer lassen, um den Standard-Endpunkt zu verwenden.",
+    "save": "Speichern",
+    "clearCredential": "Eigenen Schlüssel entfernen",
+    "hotkeyTitle": "Diktat-Hotkey",
+    "hotkeyHint": "Globaler Hotkey zum Starten/Stoppen eines Diktats (z. B. Ctrl+Shift+Space).",
+    "hotkey": "Hotkey",
+    "hotkeySaved": "Hotkey gespeichert."
+  }
+}

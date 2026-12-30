@@ -1,0 +1,5 @@
+# sherpa-onnx ships prebuilt static libs compiled with /MT (static CRT).
+# Rust must link the static CRT too, otherwise the linker mixes /MD and /MT
+# runtimes (LNK4098) and the two CRT heaps can corrupt state.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

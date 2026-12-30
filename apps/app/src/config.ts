@@ -1,6 +1,16 @@
 import { Capacitor } from "@capacitor/core";
 
+declare global {
+  interface Window {
+    /** Injected by Tauri 2 into every webview (withGlobalTauri / internals). */
+    __TAURI_INTERNALS__?: unknown;
+  }
+}
+
 export const isNative = Capacitor.isNativePlatform();
+
+/** Tauri 2 desktop shell (D82): `__TAURI_INTERNALS__` is present only inside the desktop webview. */
+export const isDesktop = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 const env = import.meta.env;
 
@@ -14,6 +24,10 @@ export const config = {
    *  Variant builds override it via VITE_REDIRECT_SCHEME + a matching manifest intent-filter. */
   nativeRedirectUri: `${(env.VITE_REDIRECT_SCHEME as string | undefined) ?? "einring"}://auth/callback`,
   webRedirectPath: "/auth/callback",
+  /** Desktop OIDC loopback redirect (RFC 8252): must be registered in Authentik.
+   *  The port is parsed by the Rust side, which binds the listener. */
+  desktopRedirectUri:
+    (env.VITE_DESKTOP_REDIRECT_URI as string | undefined) ?? "http://127.0.0.1:17890/auth/callback",
   /** Build-time module allowlist (VITE_MODULES csv) — intersected with the BFF registry
    *  in modules/index.ts; undefined = no app-side restriction. */
   modules: (env.VITE_MODULES as string | undefined)
@@ -23,6 +37,7 @@ export const config = {
 };
 
 export function redirectUri(): string {
+  if (isDesktop) return config.desktopRedirectUri;
   return isNative ? config.nativeRedirectUri : `${window.location.origin}${config.webRedirectPath}`;
 }
 

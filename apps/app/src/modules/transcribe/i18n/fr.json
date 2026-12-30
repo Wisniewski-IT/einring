@@ -1,0 +1,82 @@
+{
+  "nav": "Transcription",
+  "title": "Transcription",
+  "intro": "Transcrivez les enregistrements de réunions (micro + audio système) et la dictée, avec étiquettes de locuteurs.",
+  "backend": {
+    "label": "Entrée vocale",
+    "auto": "Automatique",
+    "local": "Sur l'appareil",
+    "cloud": "Cloud",
+    "cloudMissing": "aucune clé configurée"
+  },
+  "record": {
+    "title": "Enregistrer une réunion",
+    "hint": "Capture simultanément le micro et l'audio système. Le fichier audio est supprimé après transcription.",
+    "start": "Démarrer l'enregistrement",
+    "stop": "Arrêter l'enregistrement",
+    "liveHint": "Enregistrement …",
+    "saved": "Transcription enregistrée."
+  },
+  "progress": {
+    "preparing": "Préparation",
+    "transcribing": "Transcription",
+    "diarizing": "Diarisation des locuteurs",
+    "aligning": "Alignement"
+  },
+  "retry": {
+    "title": "Réessayer la transcription",
+    "hint": "L'enregistrement est encore disponible car le dernier traitement a échoué. Choisissez un backend et réessayez – ou supprimez l'enregistrement.",
+    "working": "Traitement …",
+    "retry": "Réessayer",
+    "discard": "Supprimer l'enregistrement"
+  },
+  "models": {
+    "title": "Modèles vocaux",
+    "hint": "Modèles locaux pour la transcription et la diarisation. Téléchargés au premier usage.",
+    "asr-orukeet": "Reconnaissance vocale (Orukeet)",
+    "diarization-segmentation": "Segmentation des locuteurs",
+    "speaker-embedding": "Embeddings de locuteurs",
+    "ready": "Prêt",
+    "missing": "Non installé",
+    "downloading": "Téléchargement …",
+    "error": "Erreur",
+    "download": "Télécharger",
+    "downloadAll": "Tout télécharger"
+  },
+  "list": {
+    "title": "Transcriptions",
+    "empty": "Aucune transcription pour le moment.",
+    "back": "Retour",
+    "delete": "Supprimer",
+    "unknownSpeaker": "Inconnu",
+    "speakers": "locuteurs"
+  },
+  "dictation": {
+    "title": "Dictée",
+    "refused": "La dictée n'est pas disponible pendant un enregistrement de réunion.",
+    "recordingHint": "Dictée en cours …",
+    "stop": "Stop",
+    "copy": "Copier",
+    "copied": "Copié",
+    "close": "Fermer"
+  },
+  "settings": {
+    "title": "Transcription",
+    "hint": "Backend par défaut, clé cloud propre et raccourci global de dictée.",
+    "saved": "Enregistré.",
+    "cloudTitle": "Entrée vocale cloud",
+    "deploymentKey": "Une clé commune au déploiement est configurée.",
+    "noDeploymentKey": "Pas de clé commune – votre propre clé est requise.",
+    "apiKey": "Clé API",
+    "apiKeySet": "Clé enregistrée – saisir une nouvelle pour la remplacer",
+    "apiKeyEmpty": "Aucune clé propre",
+    "endpoint": "Point de terminaison (optionnel)",
+    "endpointHint": "Laisser vide pour utiliser le point de terminaison par défaut.",
+    "save": "Enregistrer",
+    "clearCredential": "Supprimer la clé propre",
+    "hotkeyTitle": "Raccourci de dictée",
+    "hotkeyHint": "Raccourci global pour démarrer/arrêter une dictée (ex. Ctrl+Shift+Space).",
+    "hotkey": "Raccourci",
+    "hotkeySaved": "Raccourci enregistré."
+  }
+}

@@ -535,3 +535,16 @@
 - A GitLab-only user can select a project and pushable branch, register a Markdown note, edit it and synchronize it through the standard EinNote one-commit-per-source-run, non-force-push flow (SC-004).
 - GitHub-only, GitLab-only and mixed-backend users keep their expected EinNote behavior; credentials are never crossed between backends, and a GitLab source whose stored instance no longer matches the active connector remains read-only/unavailable (SC-005).
 - No GitLab token appears in API responses, clone URLs, repository config, stored errors or logs during connect, browse, source creation, sync success or failure paths (SC-006).
+
+
+### A64 Transcribe module (spec: `+wit/specs/einring/transcribe/`)
+
+- A 30–60 min meeting produces a stored transcript with speaker labels within the NFR-002 bound — temp WAV captured (mic + WASAPI loopback, downmixed to mono), transcribed on-device via sherpa-onnx or via the BFF cloud-STT proxy, diarized into speaker segments, persisted via `POST /api/transcribe/transcripts` (SC-001).
+- The temporary audio file is verifiably absent after processing on success **and** on failure paths; stale temp files from crashed sessions are cleaned on next start (SC-002).
+- The dictation global hotkey produces panel text in under 10 s for a 30 s dictation; the result stays ephemeral (clipboard-ready in the panel, never stored as a transcript) (SC-003).
+- The on-device STT path works with no cloud credentials configured at all (SC-004).
+- Cloud STT honours the per-user key override over the deployment env key (SC-005).
+- The module is invisible on web and Android builds — desktop-only gating (SC-006).
+- Dictation is refused while a meeting recording is active, with a visible notice, and the meeting recording continues unaffected (SC-007).
+- A user can delete their own transcript and it disappears from the list; foreign-user access answers 404 (SC-008).
+- Transcripts list metadata (title/date/duration/speaker count) and detail shows speaker-labelled segments with timestamps; per-user `service_credentials`-sealed STT keys follow the D41 pattern; every user-facing string is localized (FR-017, FR-018).

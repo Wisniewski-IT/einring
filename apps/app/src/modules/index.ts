@@ -1,5 +1,5 @@
 import type { ModuleRegistry } from "~/api/types";
-import { config } from "~/config";
+import { config, isDesktop } from "~/config";
 import { audiobookshelfModule } from "./audiobookshelf";
 import { aufmassModule } from "./aufmass";
 import { authentikModule } from "./authentik";
@@ -28,6 +28,7 @@ import { schoolModule } from "./school";
 import { stalwartModule } from "./stalwart";
 import { tablesModule } from "./tables";
 import { talkModule } from "./talk";
+import { transcribeModule } from "./transcribe";
 import { trekModule } from "./trek";
 import type { AppModule } from "./types";
 import { wikiModule } from "./wiki";
@@ -68,6 +69,7 @@ export const appModules: AppModule[] = [
   eintimeModule,
   einpillModule,
   einnoteModule,
+  transcribeModule,
 ];
 
 /**
@@ -88,6 +90,7 @@ export function resolveAppModules(registry?: ModuleRegistry): AppModule[] {
   // VITE_MODULES (variant builds): app-side allowlist on top of the BFF registry.
   const allowlist = config.modules?.length ? new Set(config.modules) : undefined;
   return appModules
+    .filter((m) => !m.desktopOnly || isDesktop)
     .filter((m) => allowlist === undefined || allowlist.has(m.id))
     .filter((m) =>
       m.hasBackend ? backendEnabled.has(m.id) : unrestricted || appOnlyEnabled.has(m.id),
