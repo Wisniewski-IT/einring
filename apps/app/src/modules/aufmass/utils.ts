@@ -16,13 +16,14 @@ export const groupOf = (title: string): Group | undefined =>
 export const baseOf = (title: string) => title.replace(GROUP_SUFFIX, "");
 
 /** Item kind derived from the base table title's last segment. */
-const ITEM_KINDS: Array<[RegExp, string]> = [
+const ITEM_KINDS = [
   [/^bauelement/i, "bauelement"],
   [/^kan/i, "kanal"],
   [/^rohr/i, "rohr"],
-];
+] as const;
+export type ItemKind = (typeof ITEM_KINDS)[number][1];
 
-export function itemKindOf(title: string | undefined): string | null {
+export function itemKindOf(title: string | undefined): ItemKind | null {
   const segment = title ? (baseOf(title).split(/[-_]/).pop() ?? "") : "";
   return ITEM_KINDS.find(([re]) => re.test(segment))?.[1] ?? null;
 }

@@ -169,10 +169,10 @@ export function NodeGrid({
     groupOf(node.title) === "monteur" &&
     data.plannedColumnId !== undefined &&
     data.verbautColumnId !== undefined;
-  const monteurItem = monteur ? itemKindOf(node.title) : null;
+  const itemKind = itemKindOf(node.title);
+  const monteurItem = monteur ? itemKind : null;
 
   const metaFilter = filters[META_FILTER_ID];
-  const itemKind = itemKindOf(node.title);
   const rows = data.rows.filter((r) => {
     if (
       (metaFilter instanceof Set && metaFilter.size > 0 && !metaFilter.has(editorOf(r))) ||
@@ -212,6 +212,32 @@ export function NodeGrid({
           return Array.from({ length: total }, (_, i) => ({ row: r, built: i < verbaut }));
         })
       : rows.map((r) => ({ row: r, built: null }));
+
+  const decimals = itemKind === "kanal" ? 2 : undefined;
+  const restUnit = itemKind
+    ? t(`modules.aufmass.restUnit_${itemKind}`, { defaultValue: "" }) || undefined
+    : undefined;
+  const amountRest = (() => {
+    if (!amountRow || data.plannedColumnId === undefined) return undefined;
+    const planned = Number(amountRow.cells[String(data.plannedColumnId)]);
+    const verbaut = Number(amountRow.cells[String(data.verbautColumnId)]) || 0;
+    return Number.isFinite(planned) ? planned - verbaut : undefined;
+  })();
+  const amountUnit = (() => {
+    // The row's own Einheit cell wins (Kanal carries units per row);
+    // otherwise the per-item default unit applies.
+    const einheitCol = data.columns.find(
+      (c) => c.title.toLowerCase().replace(/[^a-z0-9]/g, "") === "einheit",
+    );
+    const cellUnit =
+      einheitCol && amountRow ? String(amountRow.cells[String(einheitCol.id)] ?? "") : "";
+    return (
+      cellUnit ||
+      t(`modules.aufmass.unit_${monteurItem ?? "default"}`, {
+        defaultValue: t("modules.aufmass.unit_default"),
+      })
+    );
+  })();
 
   return (
     <>
@@ -305,13 +331,8 @@ export function NodeGrid({
                     ? { columnId: data.verbautColumnId, onAdd: () => setAmountRow(row) }
                     : undefined
                 }
-                decimals={itemKindOf(node.title) === "kanal" ? 2 : undefined}
-                restUnit={(() => {
-                  const kind = itemKindOf(node.title);
-                  return kind
-                    ? t(`modules.aufmass.restUnit_${kind}`, { defaultValue: "" }) || undefined
-                    : undefined;
-                })()}
+                decimals={decimals}
+                restUnit={restUnit}
                 onDelete={() => deleteRow.mutate({ node, rowId: row.id })}
               />
             ))}
@@ -363,30 +384,11 @@ export function NodeGrid({
         <AddAmountDialog
           row={amountRow}
           columnId={data.verbautColumnId}
-          decimals={itemKindOf(node.title) === "kanal" ? 2 : undefined}
-          rest={(() => {
-            if (!amountRow || data.plannedColumnId === undefined) return undefined;
-            const planned = Number(amountRow.cells[String(data.plannedColumnId)]);
-            const verbaut = Number(amountRow.cells[String(data.verbautColumnId)]) || 0;
-            return Number.isFinite(planned) ? planned - verbaut : undefined;
-          })()}
+          decimals={decimals}
+          rest={amountRest}
           columnTitle={data.columns.find((c) => c.id === data.verbautColumnId)?.title ?? "Verbaut"}
           item={t(`modules.aufmass.item.${monteurItem ?? "kanal"}`)}
-          unit={(() => {
-            // The row's own Einheit cell wins (Kanal carries units per row);
-            // otherwise the per-item default unit applies.
-            const einheitCol = data.columns.find(
-              (c) => c.title.toLowerCase().replace(/[^a-z0-9]/g, "") === "einheit",
-            );
-            const cellUnit =
-              einheitCol && amountRow ? String(amountRow.cells[String(einheitCol.id)] ?? "") : "";
-            return (
-              cellUnit ||
-              t(`modules.aufmass.unit_${monteurItem ?? "default"}`, {
-                defaultValue: t("modules.aufmass.unit_default"),
-              })
-            );
-          })()}
+          unit={amountUnit}
           pending={patchRow.isPending}
           error={amountError}
           onClose={() => {

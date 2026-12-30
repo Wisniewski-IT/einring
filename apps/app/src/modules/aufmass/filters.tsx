@@ -6,6 +6,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { TableColumn, TableRow } from "~/api/types";
 import { displayTitle } from "./utils";
 
+/** Columns that must always stay visible — the row's identity fields. */
+const PROTECTED = ["bezeichnung", "raum"];
+
 /** Column-visibility dropdown in the title row — checked = shown. */
 export function ColumnVisibilityMenu({
   columns,
@@ -17,7 +20,6 @@ export function ColumnVisibilityMenu({
   onToggle: (id: number, visible: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const PROTECTED = ["bezeichnung", "raum"];
   const hidable = columns.filter(
     (c) => !PROTECTED.includes(c.title.toLowerCase().replace(/[^a-z0-9]/g, "")),
   );
