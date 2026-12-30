@@ -26,7 +26,7 @@
     "code-debug-react": "f93091ed2f9836432a08f6687b47644676b17c4d219eecbfbbc77be49af3d956",
     "code-review-nightshift": "e7620677054f3fe050830521cefede5b06187238a433c49c7709c858faeef07c",
     "code-review-pocock": "eae88095d0840259293d841e5358f625badad86495e269ee17ea36fc7e5735ca",
-    "git-fix": "6cb37bf7cae1c37143bcc47119de89af22900e445abc4338e49d399233aa4793",
+    "git-fix": "a12710c920eedb3011016f3f66e36f3972979bdafe11362f0df2279a01f4d4ba",
     "security-audit": "04a48ade88ed2bf36426a5535c80758cf812de8c7925461dbafbce5e0550ed5e",
     "spec-create": "2322c4947b894b9ffa53f615dcffaa49574e8904e950f60ca3f457eb4e01dd51",
     "spec-implement": "3b3f962443db2fcbe400da5d8974e077c94ea1feed6b140703a8ab107f721f33",
