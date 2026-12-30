@@ -159,5 +159,3 @@ function AufmassContent() {
     </section>
   );
 }
-
-/** Title text that only shows its hover tooltip when actually ellipsized. */

@@ -418,5 +418,3 @@ export function NodeGrid({
     </>
   );
 }
-
-/** Column-visibility dropdown in the title row — checked = shown. */

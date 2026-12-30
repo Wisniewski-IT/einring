@@ -15,6 +15,7 @@ import type { TableColumn, TableRow } from "~/api/types";
 import { formatNumber } from "~/components/DataTable";
 import { isChecked } from "./utils";
 
+/** Entry form for new rows — one control per editable column, in a modal. */
 export function AddRowDialog({
   open,
   onOpenChange,

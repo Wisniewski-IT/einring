@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { TableColumn, TableRow } from "~/api/types";
 import { displayTitle } from "./utils";
 
+/** Column-visibility dropdown in the title row — checked = shown. */
 export function ColumnVisibilityMenu({
   columns,
   hidden,
@@ -141,5 +142,3 @@ export function MultiSelectFilter({
     </Menu>
   );
 }
-
-/** Entry form for new rows — one control per editable column, in a modal. */

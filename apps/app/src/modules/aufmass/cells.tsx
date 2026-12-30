@@ -14,6 +14,7 @@ import type { TableColumn } from "~/api/types";
 import { formatCell, formatNumber } from "~/components/DataTable";
 import { isChecked } from "./utils";
 
+/** Title text that only shows its hover tooltip when actually ellipsized. */
 export function TruncatedText({ text }: { text: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [truncated, setTruncated] = useState(false);
