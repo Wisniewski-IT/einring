@@ -40,8 +40,13 @@ pub fn run() {
             std::fs::create_dir_all(&data_dir)?;
             let settings_path = data_dir.join("settings.json");
             let hotkey = commands::load_hotkey(&settings_path);
-            commands::register_hotkey(app.handle(), &hotkey)
-                .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+            // A conflicting global hotkey (already registered by another app)
+            // must not keep the whole shell from starting — dictation just
+            // stays unavailable until the user picks a free combo in settings.
+            if let Err(e) = commands::register_hotkey(app.handle(), &hotkey) {
+                log::warn!("dictation hotkey '{hotkey}' not registered: {e}");
+                eprintln!("dictation hotkey '{hotkey}' not registered: {e}");
+            }
 
             app.manage(commands::AppState {
                 models: models::ModelManager::new(data_dir.join("models")),

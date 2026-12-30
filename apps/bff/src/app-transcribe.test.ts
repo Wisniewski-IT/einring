@@ -174,9 +174,9 @@ describe("transcribe cloud STT", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ text: "transcribed" });
     expect(seen).toHaveLength(1);
-    expect(seen[0].url).toBe("https://stt.test/v1/audio/transcriptions");
-    expect(seen[0].auth).toBe("Bearer dep-key");
-    expect(seen[0].body).toEqual(Buffer.from("RIFFfake"));
+    expect(seen[0]?.url).toBe("https://stt.test/v1/audio/transcriptions");
+    expect(seen[0]?.auth).toBe("Bearer dep-key");
+    expect(seen[0]?.body).toEqual(Buffer.from("RIFFfake"));
   });
 
   it("prefers the per-user key and endpoint over the deployment config", async () => {
@@ -211,8 +211,8 @@ describe("transcribe cloud STT", () => {
       payload: Buffer.from("RIFFfake"),
     });
     expect(res.statusCode).toBe(200);
-    expect(seen[0].url).toBe("https://own.test/stt");
-    expect(seen[0].auth).toBe("Bearer own-key");
+    expect(seen[0]?.url).toBe("https://own.test/stt");
+    expect(seen[0]?.auth).toBe("Bearer own-key");
   });
 
   it("maps upstream failures to a defined error", async () => {
