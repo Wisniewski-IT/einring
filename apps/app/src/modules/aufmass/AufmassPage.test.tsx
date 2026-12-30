@@ -27,8 +27,9 @@ vi.stubGlobal(
   },
 );
 // Deterministic frame for the deferred grid mount.
-vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) =>
-  setTimeout(() => cb(0), 0) as unknown as number,
+vi.stubGlobal(
+  "requestAnimationFrame",
+  (cb: FrameRequestCallback) => setTimeout(() => cb(0), 0) as unknown as number,
 );
 vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
 
@@ -255,14 +256,14 @@ describe("AufmassPage", () => {
     render(<AufmassPage />);
     await waitFor(() => screen.getByDisplayValue("Ventil B"));
     const boxes = screen.getAllByRole("checkbox", { name: "Done" });
-    await userEvent.click(boxes[1]!);
+    await userEvent.click(boxes[1] as HTMLElement);
     expect(mocks.patchRow.mutate).toHaveBeenCalledWith({ rowId: 11, data: { "4": true } });
   });
 
   it("requires the delete confirmation before mutating", async () => {
     render(<AufmassPage />);
     await waitFor(() => screen.getByDisplayValue("Ventil A"));
-    await userEvent.click(screen.getAllByRole("button", { name: "Delete row" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Delete row" })[0] as HTMLElement);
     expect(mocks.deleteRow.mutate).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete row" }));
@@ -275,16 +276,13 @@ describe("AufmassPage", () => {
   it("gates the add-row submit on mandatory fields", async () => {
     render(<AufmassPage />);
     await waitFor(() => screen.getByDisplayValue("Ventil A"));
-    await userEvent.click(screen.getAllByRole("button", { name: "Add row" })[0]!);
+    await userEvent.click(screen.getAllByRole("button", { name: "Add row" })[0] as HTMLElement);
     const dialog = await screen.findByRole("dialog");
     const submit = within(dialog).getByRole("button", { name: "Add row" });
     // Mandatory Pos.Nr. empty → submit disabled.
     expect(submit).toBeDisabled();
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Pos.Nr." }), "02.01");
-    await userEvent.type(
-      within(dialog).getByRole("textbox", { name: "Bezeichnung" }),
-      "Ventil C",
-    );
+    await userEvent.type(within(dialog).getByRole("textbox", { name: "Bezeichnung" }), "Ventil C");
     await userEvent.click(submit);
     expect(mocks.addRow.mutate).toHaveBeenCalledWith(
       {

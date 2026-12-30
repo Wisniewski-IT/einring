@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 import { createCompositeVerifier, createSessionVerifier } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { openStore } from "./db.js";
-import { claimFlow, LOGIN_URL, nextcloudFlowFake, TEST_USER, testApp, testEnv } from "./test-utils.js";
+import {
+  claimFlow,
+  LOGIN_URL,
+  nextcloudFlowFake,
+  TEST_USER,
+  testApp,
+  testEnv,
+} from "./test-utils.js";
 
 describe("embedded login flow (anonymous)", () => {
   /** App whose verifier accepts the test JWT and real session tokens. */
